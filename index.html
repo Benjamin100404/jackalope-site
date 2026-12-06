@@ -84,20 +84,53 @@
     'use strict';
 
     // =========================================================================
-    // 1. CONFIGURAÇÃO DA IMAGEM PRINCIPAL E DO EFEITO DROSTE / INFINITE ZOOM
+    // 1. CAMADAS MULTIPLANO 2D (bg.png, midground.png, foreground.png)
     // =========================================================================
+    // Cada camada escala suavemente dentro de [1.0, 1.25] em velocidades
+    // diferentes (Câmera Multiplano), mantendo a nitidez original da ilustração.
+    const LAYERS = [
+      {
+        name: 'bg',
+        src: 'bg.png',
+        opaque: true,
+        speed: 0.32,      // mais distante = mais lento
+        minScale: 1.00,
+        maxScale: 1.14,
+        bobFactor: 0.25,
+        img: null,
+        ready: false
+      },
+      {
+        name: 'midground',
+        src: 'midground.png',
+        opaque: false,
+        speed: 0.68,      // plano intermediário
+        minScale: 1.00,
+        maxScale: 1.24,
+        bobFactor: 0.60,
+        img: null,
+        ready: false
+      },
+      {
+        name: 'foreground',
+        src: 'foreground.png',
+        opaque: false,
+        speed: 1.12,      // primeiro plano = mais rápido
+        minScale: 1.00,
+        maxScale: 1.25,
+        bobFactor: 1.00,
+        img: null,
+        ready: false
+      }
+    ];
+
     const CONFIG = {
-      bgSrc: 'assets/reference_2d.jpg', // Ilustração pintada original
-      layers: 3,                        // 3 cópias empilhadas em crossfade contínuo
-      minScale: 0.85,                   // escala da cópia que surge atrás
-      maxScale: 2.25,                   // escala máxima antes de sumir na frente
-      overscan: 1.20,                   // garante cobertura total da tela em qualquer proporção
-      vpX: 0.46,                        // ponto de fuga horizontal na ilustração
-      vpY: 0.56,                        // ponto de fuga vertical (centro luminoso da trilha)
-      maxSpeed: 0.55,                   // ciclos por segundo andando
-      accel: 4.2,
-      friction: 3.0,
-      fireflyCount: 65
+      vpX: 0.50,          // centro horizontal do ponto de fuga
+      vpY: 0.54,          // centro vertical (trilha iluminada)
+      maxSpeed: 0.75,     // velocidade de caminhada
+      accel: 4.5,
+      friction: 3.2,
+      fireflyCount: 48
     };
 
     // =========================================================================
@@ -115,14 +148,14 @@
       //   distance: 2.5,
       //   x: 0,
       //   y: 0.05,
-      //   scale: 0.9,
+      //   scale: 0.85,
       //   animation: 'none'
       // },
       // {
       //   id: 'quadro-1',
       //   src: 'assets/arte1.png',
       //   distance: 5.0,
-      //   x: 0.18,
+      //   x: 0.2,
       //   y: 0.02,
       //   scale: 0.6,
       //   animation: ['float', 'click'],
@@ -132,7 +165,7 @@
     ];
 
     // =========================================================================
-    // 3. CANVAS 2D & CARREGAMENTO DA ILUSTRAÇÃO
+    // 3. CANVAS 2D & CARREGAMENTO DAS IMAGENS
     // =========================================================================
     const canvas = document.getElementById('scene');
     const ctx = canvas.getContext('2d', { alpha: false });
@@ -145,16 +178,18 @@
       canvas.width = Math.round(viewW * dpr);
       canvas.height = Math.round(viewH * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
     }
     resize();
     window.addEventListener('resize', resize);
 
-    const bgImg = new Image();
-    let bgReady = false;
-    bgImg.onload = () => { bgReady = true; };
-    bgImg.src = CONFIG.bgSrc;
+    LAYERS.forEach((layer) => {
+      const img = new Image();
+      img.onload = () => { layer.img = img; layer.ready = true; };
+      img.src = layer.src;
+    });
 
-    // Carrega sprites futuros
     const loadedSprites = SCENE_SPRITES.map((spec, idx) => {
       const anims = Array.isArray(spec.animation) ? spec.animation : [spec.animation || 'none'];
       const entry = {
@@ -173,17 +208,17 @@
     });
 
     // =========================================================================
-    // 4. VAGA-LUMES DOURADOS SUTIS FLUTUANDO POR CIMA
+    // 4. VAGA-LUMES DOURADOS SUTIS
     // =========================================================================
     const fireflies = [];
     for (let i = 0; i < CONFIG.fireflyCount; i++) {
       fireflies.push({
-        depth: Math.random(),                       // profundidade contínua [0, 1)
-        angle: Math.random() * Math.PI * 2,
-        radius: 0.05 + Math.pow(Math.random(), 0.7) * 0.50,
-        size: 1.0 + Math.pow(Math.random(), 2.5) * 2.2,
+        depth: Math.random(),
+        x: (Math.random() - 0.5) * 0.92,
+        y: (Math.random() - 0.5) * 0.85,
+        size: 1.0 + Math.pow(Math.random(), 2.4) * 2.0,
         phase: Math.random() * Math.PI * 2,
-        speed: 0.6 + Math.random() * 1.4,
+        speed: 0.6 + Math.random() * 1.3,
         warm: Math.random() < 0.8
       });
     }
@@ -227,14 +262,12 @@
       velocity = clamp(velocity + dv, -CONFIG.maxSpeed * 1.8, CONFIG.maxSpeed * 1.8);
     }
 
-    // Scroll: rolar para frente/baixo avança; para trás/cima recua
     window.addEventListener('wheel', (e) => {
       if (isModalOpen()) return;
       const delta = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
-      addImpulse(delta * 0.0018);
+      addImpulse(delta * 0.0022);
     }, { passive: true });
 
-    // Toque mobile: arrastar para cima avança; para baixo recua
     let lastTouchY = null;
     window.addEventListener('touchstart', (e) => {
       lastTouchY = e.touches[0].clientY;
@@ -242,12 +275,11 @@
     window.addEventListener('touchmove', (e) => {
       if (isModalOpen() || lastTouchY === null) return;
       const y = e.touches[0].clientY;
-      addImpulse((lastTouchY - y) * 0.008);
+      addImpulse((lastTouchY - y) * 0.01);
       lastTouchY = y;
     }, { passive: true });
     window.addEventListener('touchend', () => { lastTouchY = null; });
 
-    // Interação com sprites clicáveis
     function hitSprite(mx, my) {
       let best = null;
       for (const s of loadedSprites) {
@@ -273,7 +305,112 @@
     });
 
     // =========================================================================
-    // 6. LOOP PRINCIPAL (DROSTE / INFINITE ZOOM + VAGA-LUMES + VINHETA)
+    // 6. DESENHO DAS CAMADAS MULTIPLANO (CROSSFADE SUAVE, SCALE 1.0 → 1.25)
+    // =========================================================================
+    function drawLayerCopy(img, scale, alpha, offsetX, offsetY) {
+      if (alpha <= 0.004) return;
+      // "cover" mantendo a proporção exata da ilustração original
+      const cover = Math.max(viewW / img.width, viewH / img.height);
+      const drawW = img.width * cover * scale;
+      const drawH = img.height * cover * scale;
+      const x = viewW * CONFIG.vpX - drawW * CONFIG.vpX + offsetX;
+      const y = viewH * CONFIG.vpY - drawH * CONFIG.vpY + offsetY;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(img, x, y, drawW, drawH);
+      ctx.restore();
+    }
+
+    function drawMultiplaneLayer(layer, bobX, bobY) {
+      if (!layer.ready) return;
+      const ox = bobX * layer.bobFactor;
+      const oy = bobY * layer.bobFactor;
+
+      // Duas cópias da mesma camada defasadas em meio ciclo (0.5) para crossfade infinito
+      const pA = ((distance * layer.speed) % 1 + 1) % 1;
+      const pB = (pA + 0.5) % 1;
+
+      // Ordena da menor escala (atrás) para a maior escala (na frente)
+      const copies = pA <= pB ? [pA, pB] : [pB, pA];
+
+      for (let i = 0; i < 2; i++) {
+        const p = copies[i];
+        const sc = layer.minScale + (layer.maxScale - layer.minScale) * p;
+        let alpha;
+        if (layer.opaque) {
+          // Fundo opaco: a cópia de trás fica sempre 100% visível e a da frente faz fade out suave
+          alpha = i === 0 ? 1.0 : 1.0 - smoothstep(0.50, 1.0, p);
+        } else {
+          // Camadas transparentes: entram suavemente em 1.0 e saem suavemente em 1.25
+          alpha = Math.pow(Math.sin(p * Math.PI), 0.72);
+        }
+        drawLayerCopy(layer.img, sc, alpha, ox, oy);
+      }
+    }
+
+    function drawFireflies(time, bobX, bobY) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < fireflies.length; i++) {
+        const f = fireflies[i];
+        const p = ((f.depth + distance * 0.55) % 1 + 1) % 1;
+        const sc = 1.0 + p * 0.25;
+        const alpha = Math.sin(p * Math.PI) * (0.45 + 0.55 * Math.sin(time * f.speed + f.phase)) * 0.85;
+        if (alpha <= 0.01) continue;
+
+        const driftX = Math.sin(time * 0.55 + f.phase) * 18;
+        const driftY = Math.cos(time * 0.45 + f.phase * 1.3) * 14;
+        const sx = viewW * 0.5 + f.x * viewW * sc + driftX + bobX * (0.4 + p * 0.6);
+        const sy = viewH * 0.5 + f.y * viewH * sc + driftY + bobY * (0.4 + p * 0.6);
+
+        const rad = f.size * (0.85 + p * 0.5);
+        const core = f.warm ? '255, 244, 198' : '216, 255, 196';
+        const halo = f.warm ? '255, 208, 102' : '156, 232, 148';
+        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rad * 2.8);
+        g.addColorStop(0.0, `rgba(${core}, ${alpha})`);
+        g.addColorStop(0.35, `rgba(${halo}, ${alpha * 0.55})`);
+        g.addColorStop(1.0, `rgba(${halo}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(sx, sy, rad * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawSprites(time, bobX, bobY) {
+      for (const s of loadedSprites) {
+        s.screenRect = null;
+        if (!s.ready) continue;
+        const z = s.distance - distance;
+        if (z < -0.2 || z > 2.5) continue;
+        const p = clamp(1 - z / 2.5, 0, 1);
+        const sc = 0.45 + p * 0.80; // escala suave e nítida
+        const alpha = smoothstep(2.5, 1.8, z) * smoothstep(-0.15, 0.25, z);
+        if (alpha <= 0.01) continue;
+
+        let rot = 0, floatY = 0;
+        if (s.anims.includes('sway'))  rot = Math.sin(time * 1.6 + s.seed) * 0.04;
+        if (s.anims.includes('float')) floatY = Math.sin(time * 2.0 + s.seed) * 9;
+
+        const w = s.img.naturalWidth * (s.scale || 1) * sc * 0.55;
+        const h = s.img.naturalHeight * (s.scale || 1) * sc * 0.55;
+        const sx = viewW * CONFIG.vpX + (s.x || 0) * viewW * sc + bobX * 0.65;
+        const sy = viewH * CONFIG.vpY + (s.y || 0) * viewH * sc + floatY + bobY * 0.65;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(sx, sy);
+        if (rot) ctx.rotate(rot);
+        ctx.drawImage(s.img, -w * 0.5, -h * 0.5, w, h);
+        ctx.restore();
+        s.screenRect = { x: sx - w * 0.5, y: sy - h * 0.5, w, h, z };
+      }
+    }
+
+    // =========================================================================
+    // 7. LOOP PRINCIPAL (60 FPS)
     // =========================================================================
     let lastTime = performance.now();
 
@@ -283,7 +420,7 @@
       lastTime = now;
       const time = now * 0.001;
 
-      // Física da caminhada com inércia suave (travado em distance = 0)
+      // Caminhada com inércia suave (travado em distance = 0)
       const input = isModalOpen() ? 0 : (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
       if (input !== 0) {
         velocity += (input * CONFIG.maxSpeed - velocity) * (1 - Math.exp(-dt * CONFIG.accel));
@@ -298,131 +435,35 @@
         velocity = Math.max(0, velocity);
       }
 
-      // Head bobbing 2D sutil apenas enquanto anda
+      // Head bobbing 2D sutil apenas enquanto o usuário anda
       const speed = Math.abs(velocity);
       const targetBob = clamp(speed / CONFIG.maxSpeed, 0, 1);
       bobAmp += (targetBob - bobAmp) * (1 - Math.exp(-dt * 6.5));
-      stridePhase += speed * dt * 11.5;
+      stridePhase += speed * dt * 9.5;
 
-      const bobY = Math.sin(stridePhase * 2) * 9 * bobAmp;
+      const bobY = Math.sin(stridePhase * 2) * 8 * bobAmp;
       const bobX = Math.sin(stridePhase) * 3.5 * bobAmp;
 
-      // Fundo base
       ctx.fillStyle = '#071314';
       ctx.fillRect(0, 0, viewW, viewH);
 
-      const vpScreenX = viewW * 0.5 + bobX;
-      const vpScreenY = viewH * 0.54 + bobY;
+      // 1) Fundo distante (bg.png)
+      drawMultiplaneLayer(LAYERS[0], bobX, bobY);
+      // 2) Plano intermediário (midground.png)
+      drawMultiplaneLayer(LAYERS[1], bobX, bobY);
+      // 3) Sprites futuros (SCENE_SPRITES) entre midground e foreground
+      drawSprites(time, bobX, bobY);
+      // 4) Primeiro plano (foreground.png)
+      drawMultiplaneLayer(LAYERS[2], bobX, bobY);
+      // 5) Vaga-lumes dourados sutis
+      drawFireflies(time, bobX, bobY);
 
-      // --- 3 cópias da ilustração original em efeito Droste / Infinite Zoom ---
-      if (bgReady) {
-        const baseScale = Math.max(viewW / bgImg.width, viewH / bgImg.height) * CONFIG.overscan;
-        const ratio = CONFIG.maxScale / CONFIG.minScale;
-
-        // Calcula progresso p ∈ [0, 1) de cada cópia e ordena da menor (fundo) para a maior (frente)
-        const stack = [];
-        for (let i = 0; i < CONFIG.layers; i++) {
-          const p = ((distance + i / CONFIG.layers) % 1 + 1) % 1;
-          stack.push(p);
-        }
-        stack.sort((a, b) => a - b);
-
-        for (let k = 0; k < stack.length; k++) {
-          const p = stack[k];
-          // Escala exponencial suave de minScale (0.85) até maxScale (2.25)
-          const sc = CONFIG.minScale * Math.pow(ratio, p);
-          // A camada de trás fica 100% opaca; conforme avança para frente (p > 0.45), faz crossfade suave até 0
-          const alpha = k === 0 ? 1.0 : 1.0 - smoothstep(0.45, 1.0, p);
-          if (alpha <= 0.004) continue;
-
-          const drawW = bgImg.width * baseScale * sc;
-          const drawH = bgImg.height * baseScale * sc;
-
-          // Leve movimento de respiração + paralaxe do head bobbing
-          const ox = vpScreenX + bobX * p * 0.35;
-          const oy = vpScreenY + bobY * p * 0.35;
-
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.drawImage(
-            bgImg,
-            ox - drawW * CONFIG.vpX,
-            oy - drawH * CONFIG.vpY,
-            drawW,
-            drawH
-          );
-          ctx.restore();
-        }
-      }
-
-      // --- Sprites futuros (SCENE_SPRITES) ---
-      for (const s of loadedSprites) {
-        s.screenRect = null;
-        if (!s.ready) continue;
-        const z = s.distance - distance;
-        if (z < -0.15 || z > 2.2) continue;
-        const p = 1 - z / 2.2;
-        const sc = 0.22 * Math.pow(10, p);
-        const alpha = smoothstep(2.2, 1.5, z) * smoothstep(-0.1, 0.25, z);
-        if (alpha <= 0.01) continue;
-
-        let rot = 0, floatY = 0;
-        if (s.anims.includes('sway'))  rot = Math.sin(time * 1.6 + s.seed) * 0.04;
-        if (s.anims.includes('float')) floatY = Math.sin(time * 2.0 + s.seed) * 10 * sc;
-
-        const unit = Math.min(viewW, viewH) * 0.5;
-        const w = s.img.naturalWidth * (s.scale || 1) * sc * 0.45;
-        const h = s.img.naturalHeight * (s.scale || 1) * sc * 0.45;
-        const sx = vpScreenX + (s.x || 0) * unit * sc;
-        const sy = vpScreenY + (s.y || 0) * unit * sc + floatY;
-
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.translate(sx, sy);
-        if (rot) ctx.rotate(rot);
-        ctx.drawImage(s.img, -w * 0.5, -h * 0.5, w, h);
-        ctx.restore();
-        s.screenRect = { x: sx - w * 0.5, y: sy - h * 0.5, w, h, z };
-      }
-
-      // --- Partículas sutis de vaga-lumes dourados flutuando ---
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const spread = Math.max(viewW, viewH);
-      for (let i = 0; i < fireflies.length; i++) {
-        const f = fireflies[i];
-        const p = ((f.depth + distance) % 1 + 1) % 1; // 0 = fundo -> 1 = frente
-        const sc = 0.25 * Math.pow(6.0, p);
-        const alpha = smoothstep(0.0, 0.25, p) * smoothstep(1.0, 0.72, p)
-                    * (0.45 + 0.55 * Math.sin(time * f.speed + f.phase)) * 0.85;
-        if (alpha <= 0.01) continue;
-
-        const driftX = Math.sin(time * 0.55 + f.phase) * 0.03;
-        const driftY = Math.cos(time * 0.45 + f.phase * 1.3) * 0.025;
-        const sx = vpScreenX + (Math.cos(f.angle) * f.radius + driftX) * spread * sc;
-        const sy = vpScreenY + (Math.sin(f.angle) * f.radius + driftY) * spread * sc;
-        if (sx < -20 || sx > viewW + 20 || sy < -20 || sy > viewH + 20) continue;
-
-        const rad = clamp(f.size * (0.6 + sc * 0.7), 1.0, 3.8);
-        const core = f.warm ? '255, 243, 196' : '215, 255, 195';
-        const halo = f.warm ? '255, 206, 102' : '156, 232, 146';
-        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rad * 2.8);
-        g.addColorStop(0.0, `rgba(${core}, ${alpha})`);
-        g.addColorStop(0.35, `rgba(${halo}, ${alpha * 0.55})`);
-        g.addColorStop(1.0, `rgba(${halo}, 0)`);
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(sx, sy, rad * 2.8, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // --- Vinheta escura suave nas bordas ---
+      // 6) Vinheta suave nas bordas
       const vigR = Math.hypot(viewW, viewH) * 0.58;
-      const vig = ctx.createRadialGradient(viewW * 0.5, viewH * 0.5, vigR * 0.42, viewW * 0.5, viewH * 0.5, vigR);
+      const vig = ctx.createRadialGradient(viewW * 0.5, viewH * 0.5, vigR * 0.48, viewW * 0.5, viewH * 0.5, vigR);
       vig.addColorStop(0.0, 'rgba(7, 19, 20, 0)');
-      vig.addColorStop(0.72, 'rgba(7, 19, 20, 0.28)');
-      vig.addColorStop(1.0, 'rgba(4, 11, 12, 0.86)');
+      vig.addColorStop(0.76, 'rgba(7, 19, 20, 0.22)');
+      vig.addColorStop(1.0, 'rgba(4, 11, 12, 0.72)');
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, viewW, viewH);
     }
