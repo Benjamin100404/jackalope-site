@@ -84,534 +84,55 @@
     'use strict';
 
     // =========================================================================
-    // 1. ESTRUTURA PRONTA PARA SPRITES / OBJETOS FUTUROS (SCENE_SPRITES)
+    // 1. CONFIGURAÇÃO DA IMAGEM PRINCIPAL E DO EFEITO DROSTE / INFINITE ZOOM
+    // =========================================================================
+    const CONFIG = {
+      bgSrc: 'assets/reference_2d.jpg', // Ilustração pintada original
+      layers: 3,                        // 3 cópias empilhadas em crossfade contínuo
+      minScale: 0.85,                   // escala da cópia que surge atrás
+      maxScale: 2.25,                   // escala máxima antes de sumir na frente
+      overscan: 1.20,                   // garante cobertura total da tela em qualquer proporção
+      vpX: 0.46,                        // ponto de fuga horizontal na ilustração
+      vpY: 0.56,                        // ponto de fuga vertical (centro luminoso da trilha)
+      maxSpeed: 0.55,                   // ciclos por segundo andando
+      accel: 4.2,
+      friction: 3.0,
+      fireflyCount: 65
+    };
+
+    // =========================================================================
+    // 2. ESTRUTURA PRONTA PARA SPRITES / OBJETOS FUTUROS (SCENE_SPRITES)
     // =========================================================================
     // Adicione seus PNGs ilustrados aqui:
-    //   distance  : posição na trilha (>= 0; cada 1.0 = 1 arco de floresta)
-    //   x         : posição horizontal relativa ao centro (-0.4 = esquerda, 0 = centro, 0.4 = direita)
-    //   y         : posição vertical relativa ao centro (-0.3 = alto, 0.18 = chão)
-    //   scale     : tamanho base do sprite (1.0 = tamanho padrão)
-    //   animation : 'none' | 'sway' (vento) | 'float' (flutuar) | 'click' (abre modal)
-    //               Também aceita combinação em array, ex: ['float', 'click']
-    //   title     : título no modal (quando clicável)
-    //   desc      : descrição no modal (quando clicável)
+    //   distance  : posição na trilha (>= 0)
+    //   x, y      : posição relativa ao centro (-0.4 a 0.4)
+    //   scale     : escala base do sprite
+    //   animation : 'none' | 'sway' | 'float' | 'click' (ou array ex: ['float', 'click'])
     const SCENE_SPRITES = [
-      // Exemplo — descomente e troque pelos seus PNGs:
-      // {
-      //   id: 'placa-inicio',
-      //   src: 'assets/placa.png',
-      //   distance: 2.8,
-      //   x: -0.22,
-      //   y: 0.18,
-      //   scale: 0.55,
-      //   animation: ['sway', 'click'],
-      //   title: 'Entrada da Trilha',
-      //   desc: 'Uma placa antiga coberta de musgo aponta para o coração da floresta.'
-      // },
       // {
       //   id: 'arco-jackalope',
       //   src: 'assets/arco.png',
-      //   distance: 6.5,
+      //   distance: 2.5,
       //   x: 0,
-      //   y: 0.04,
-      //   scale: 1.15,
+      //   y: 0.05,
+      //   scale: 0.9,
       //   animation: 'none'
       // },
       // {
-      //   id: 'quadro-galeria-1',
+      //   id: 'quadro-1',
       //   src: 'assets/arte1.png',
-      //   distance: 14.0,
-      //   x: 0.24,
+      //   distance: 5.0,
+      //   x: 0.18,
       //   y: 0.02,
-      //   scale: 0.65,
+      //   scale: 0.6,
       //   animation: ['float', 'click'],
-      //   title: 'Estudo da Floresta #01',
-      //   desc: 'Ilustração digital • Galeria Feral Jackalope'
+      //   title: 'Estudo #01',
+      //   desc: 'Ilustração digital • Feral Jackalope'
       // }
     ];
 
     // =========================================================================
-    // 2. PALETA & CONFIGURAÇÃO DO MOTOR MULTIPLANO 2D
-    // =========================================================================
-    const PALETTE = {
-      deep:      '#071314', // sombras profundas verde-petróleo/azul-escuro
-      shadow:    '#0a1c1f',
-      darkTeal:  '#112d32',
-      midTeal:   '#1c484c',
-      hazeTeal:  '#347272',
-      aquaMist:  '#6bbcad',
-      mistGlow:  '#a8e6cf', // névoa luminosa verde-água no centro
-      mistCore:  '#defae9',
-      leafDeep:  '#0b2022',
-      leafDark:  '#153a38',
-      leafMid:   '#2b6952',
-      leafSun:   '#5ca654',
-      lime:      '#8ac959', // luz verde-lima vibrante nas folhagens
-      limeHot:   '#c4ef78',
-      earthDark: '#162822',
-      earthWarm: '#56643a'
-    };
-
-    const CONFIG = {
-      layerCount: 8,         // pool de 8 arcos em profundidade escalonada
-      archVariants: 8,       // 8 pinturas únicas pré-renderizadas
-      archW: 1600,
-      archH: 1200,
-      vpX: 0.49,             // ponto de fuga horizontal
-      vpY: 0.56,             // ponto de fuga vertical (trilha iluminada)
-      minScale: 0.14,        // escala ao surgir no ponto de fuga
-      maxScale: 3.45,        // escala ao abrir para fora da tela
-      maxSpeed: 1.35,        // arcos por segundo
-      accel: 4.5,
-      friction: 3.1,
-      particleCount: 155
-    };
-
-    // =========================================================================
-    // 3. PRNG DETERMINÍSTICO & PINCÉIS ESTILO GOUACHE / ANIME
-    // =========================================================================
-    function mulberry32(seed) {
-      let a = seed | 0;
-      return () => {
-        a = (a + 0x6D2B79F5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
-    }
-
-    function lerp(a, b, t) { return a + (b - a) * t; }
-    function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
-    function smoothstep(e0, e1, x) {
-      const t = clamp((x - e0) / (e1 - e0), 0, 1);
-      return t * t * (3 - 2 * t);
-    }
-
-    // Amostra uma curva de Bézier cúbica com N pontos suaves (sem quinas poligonais)
-    function sampleCubic(p0, p1, p2, p3, steps) {
-      const out = [];
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const m = 1 - t;
-        out.push({
-          x: m*m*m*p0.x + 3*m*m*t*p1.x + 3*m*t*t*p2.x + t*t*t*p3.x,
-          y: m*m*m*p0.y + 3*m*m*t*p1.y + 3*m*t*t*p2.y + t*t*t*p3.y
-        });
-      }
-      return out;
-    }
-
-    // Mancha suave de gouache (base pictórica atrás das folhagens)
-    function paintGouacheCloud(ctx, x, y, rx, ry, color, alpha) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(1, ry / rx);
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-      g.addColorStop(0.0, color);
-      g.addColorStop(0.35, color);
-      g.addColorStop(1.0, 'rgba(7, 19, 20, 0)');
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(0, 0, rx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Pincelada de folha orgânica
-    function paintLeafDab(ctx, x, y, len, wid, angle, color, alpha) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(-len, 0);
-      ctx.quadraticCurveTo(-len * 0.1, -wid, len, 0);
-      ctx.quadraticCurveTo(-len * 0.1, wid, -len, 0);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Tufo de folhagem pintado à mão (base gouache suave + pinceladas de folhas)
-    function paintLeafCluster(ctx, rnd, cx, cy, rx, ry, count, colors, minSize, maxSize, baseColor, alpha = 0.92) {
-      if (baseColor) {
-        paintGouacheCloud(ctx, cx, cy, rx * 0.85, ry * 0.85, baseColor, 0.62);
-      }
-      for (let i = 0; i < count; i++) {
-        const ang = rnd() * Math.PI * 2;
-        const rad = Math.pow(rnd(), 0.62);
-        const px = cx + Math.cos(ang) * rx * rad;
-        const py = cy + Math.sin(ang) * ry * rad;
-        const len = lerp(minSize, maxSize, rnd());
-        const wid = len * lerp(0.45, 0.78, rnd());
-        const rot = rnd() * Math.PI;
-        const col = colors[Math.floor(rnd() * colors.length)];
-        paintLeafDab(ctx, px, py, len, wid, rot, col, alpha * lerp(0.7, 1.0, rnd()));
-      }
-    }
-
-    // Tronco / galho curvo suave com textura de casca e luz de recorte
-    function paintSmoothBranch(ctx, pts, wStart, wEnd, fillColor, rimColor, rimSide) {
-      if (pts.length < 2) return;
-      const left = [], right = [];
-      for (let i = 0; i < pts.length; i++) {
-        const t = i / (pts.length - 1);
-        const p = pts[i];
-        const prev = pts[Math.max(0, i - 1)];
-        const next = pts[Math.min(pts.length - 1, i + 1)];
-        const dx = next.x - prev.x;
-        const dy = next.y - prev.y;
-        const len = Math.hypot(dx, dy) || 1;
-        const nx = -dy / len;
-        const ny = dx / len;
-        const w = lerp(wStart, wEnd, Math.pow(t, 0.8)) * 0.5;
-        left.push({ x: p.x + nx * w, y: p.y + ny * w });
-        right.push({ x: p.x - nx * w, y: p.y - ny * w });
-      }
-      ctx.beginPath();
-      ctx.moveTo(left[0].x, left[0].y);
-      for (let i = 1; i < left.length; i++) ctx.lineTo(left[i].x, left[i].y);
-      for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
-      ctx.closePath();
-      ctx.fillStyle = fillColor;
-      ctx.fill();
-
-      if (rimColor) {
-        const edge = rimSide > 0 ? right : left;
-        ctx.save();
-        ctx.strokeStyle = rimColor;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = Math.max(2, wStart * 0.065);
-        ctx.globalAlpha = 0.38;
-        ctx.beginPath();
-        ctx.moveTo(edge[0].x, edge[0].y);
-        for (let i = 1; i < edge.length; i++) ctx.lineTo(edge[i].x, edge[i].y);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    // Fronda de samambaia suave
-    function paintFern(ctx, rnd, x, y, len, angle, bend, color, highlight) {
-      const steps = 11;
-      let cx = x, cy = y, a = angle;
-      const seg = len / steps;
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      for (let i = 0; i < steps; i++) {
-        const nx = cx + Math.cos(a) * seg;
-        const ny = cy + Math.sin(a) * seg;
-        ctx.lineTo(nx, ny);
-        const leafLen = (1 - i / steps) * seg * 1.9 + 2.5;
-        const c = (highlight && i > 2 && rnd() < 0.52) ? highlight : color;
-        paintLeafDab(ctx, nx + Math.cos(a + 1.15) * leafLen * 0.45, ny + Math.sin(a + 1.15) * leafLen * 0.45, leafLen * 0.52, leafLen * 0.24, a + 1.15, c, 0.88);
-        paintLeafDab(ctx, nx + Math.cos(a - 1.15) * leafLen * 0.45, ny + Math.sin(a - 1.15) * leafLen * 0.45, leafLen * 0.52, leafLen * 0.24, a - 1.15, c, 0.88);
-        cx = nx; cy = ny; a += bend;
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // =========================================================================
-    // 4. PINTURA DO FUNDO DISTANTE (NÉVOA VERDE-ÁGUA + ÁRVORES + CHÃO CONTÍNUO)
-    // =========================================================================
-    function createBackdropCanvas() {
-      const W = 1440, H = 1080;
-      const canvas = document.createElement('canvas');
-      canvas.width = W;
-      canvas.height = H;
-      const ctx = canvas.getContext('2d');
-      const rnd = mulberry32(90125);
-
-      const vx = W * CONFIG.vpX;
-      const vy = H * CONFIG.vpY;
-
-      // Gradiente atmosférico principal (#a8e6cf luminoso no centro -> #071314 nas bordas)
-      const bgGrad = ctx.createRadialGradient(vx, vy * 0.94, 15, vx, vy, W * 0.70);
-      bgGrad.addColorStop(0.00, PALETTE.mistCore);
-      bgGrad.addColorStop(0.14, PALETTE.mistGlow);
-      bgGrad.addColorStop(0.32, '#5db7a6');
-      bgGrad.addColorStop(0.54, '#245b5c');
-      bgGrad.addColorStop(0.78, '#0f2a2f');
-      bgGrad.addColorStop(1.00, PALETTE.deep);
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, W, H);
-
-      // Luz filtrando pelas frestas altas das copas
-      const skyGlow = ctx.createRadialGradient(vx - W * 0.04, H * 0.22, 12, vx, H * 0.28, W * 0.36);
-      skyGlow.addColorStop(0.0, 'rgba(218, 252, 232, 0.72)');
-      skyGlow.addColorStop(0.42, 'rgba(150, 224, 198, 0.32)');
-      skyGlow.addColorStop(1.0, 'rgba(150, 224, 198, 0)');
-      ctx.fillStyle = skyGlow;
-      ctx.fillRect(0, 0, W, H);
-
-      // Silhuetas de árvores distantes na névoa (3 profundidades)
-      const bands = [
-        { count: 18, color: 'rgba(116, 194, 178, 0.42)', minW: 5,  maxW: 13, baseY: vy + 55 },
-        { count: 14, color: 'rgba(64, 140, 132, 0.56)',  minW: 10, maxW: 22, baseY: vy + 78 },
-        { count: 10, color: 'rgba(30, 82, 82, 0.68)',    minW: 16, maxW: 34, baseY: vy + 105 }
-      ];
-
-      bands.forEach((b, bi) => {
-        for (let i = 0; i < b.count; i++) {
-          const tx = lerp(W * 0.14, W * 0.86, i / (b.count - 1)) + (rnd() - 0.5) * 35;
-          if (Math.abs(tx - vx) < 28 - bi * 5) continue;
-          const tw = lerp(b.minW, b.maxW, rnd());
-          const lean = (rnd() - 0.5) * 52;
-          const pts = sampleCubic(
-            { x: tx, y: b.baseY },
-            { x: tx + lean * 0.35, y: lerp(b.baseY, -30, 0.33) },
-            { x: tx + lean * 0.75, y: lerp(b.baseY, -30, 0.66) },
-            { x: tx + lean, y: -30 },
-            14
-          );
-          paintSmoothBranch(ctx, pts, tw, tw * 0.42, b.color, null, 0);
-
-          for (let g = 0; g < 2; g++) {
-            const sp = pts[8 + Math.floor(rnd() * 4)];
-            const dir = (tx < vx ? 1 : -1) * lerp(0.5, 1.3, rnd());
-            const bPts = sampleCubic(
-              sp,
-              { x: sp.x + dir * 35, y: sp.y - 28 },
-              { x: sp.x + dir * 70, y: sp.y - 62 },
-              { x: sp.x + dir * 105, y: sp.y - 95 },
-              8
-            );
-            paintSmoothBranch(ctx, bPts, tw * 0.32, 1.5, b.color, null, 0);
-          }
-        }
-        const haze = ctx.createRadialGradient(vx, vy, 10, vx, vy, W * 0.48);
-        haze.addColorStop(0, 'rgba(168, 230, 207, 0.34)');
-        haze.addColorStop(0.55, 'rgba(92, 178, 162, 0.14)');
-        haze.addColorStop(1, 'rgba(18, 52, 56, 0)');
-        ctx.fillStyle = haze;
-        ctx.fillRect(0, 0, W, H);
-      });
-
-      // Chão contínuo da floresta (sem cortes horizontais!)
-      const floorGrad = ctx.createLinearGradient(0, vy - 10, 0, H);
-      floorGrad.addColorStop(0.00, 'rgba(130, 212, 186, 0)');
-      floorGrad.addColorStop(0.08, 'rgba(90, 168, 146, 0.65)');
-      floorGrad.addColorStop(0.26, '#1c443d');
-      floorGrad.addColorStop(0.58, '#0f2928');
-      floorGrad.addColorStop(1.00, PALETTE.deep);
-      ctx.fillStyle = floorGrad;
-      ctx.fillRect(0, vy - 10, W, H - (vy - 10));
-
-      // Trilha central orgânica suave (feathered radial, sem bordas geométricas)
-      for (let i = 0; i < 6; i++) {
-        const t = i / 5;
-        const ty = lerp(vy + 20, H * 0.96, Math.pow(t, 1.25));
-        const rx = lerp(42, W * 0.24, t);
-        const ry = lerp(18, H * 0.14, t);
-        const a = lerp(0.55, 0.22, t);
-        paintGouacheCloud(ctx, vx + Math.sin(t * 4) * 18, ty, rx, ry, t < 0.4 ? PALETTE.mistGlow : PALETTE.leafSun, a);
-      }
-
-      return canvas;
-    }
-
-    // =========================================================================
-    // 5. PINTURA DOS ARCOS MULTIPLANO (TÚNEL NATURAL EM ARCO + BARRANCAS SUAVES)
-    // =========================================================================
-    function createArchCanvas(variantIndex) {
-      const W = CONFIG.archW;
-      const H = CONFIG.archH;
-      const canvas = document.createElement('canvas');
-      canvas.width = W;
-      canvas.height = H;
-      const ctx = canvas.getContext('2d');
-      const rnd = mulberry32(2026 + variantIndex * 7919);
-
-      const vx = W * CONFIG.vpX;
-      const vy = H * CONFIG.vpY;
-
-      const holeShiftX = (rnd() - 0.5) * W * 0.045;
-      const holeRx = W * lerp(0.26, 0.31, rnd());
-      const holeRy = H * lerp(0.32, 0.37, rnd());
-      const cx = vx + holeShiftX;
-      const cy = vy - H * 0.04;
-
-      // --- A) PAREDE EXTERNA DE TRONCOS E SOMBRAS NAS LATERAIS (sem frestas retangulares) ---
-      [-1, 1].forEach((side) => {
-        const count = 3;
-        for (let i = 0; i < count; i++) {
-          const bx = cx + side * (holeRx * lerp(1.08, 1.72, i / 2.2 + rnd() * 0.15));
-          const lean = -side * lerp(20, 85, rnd());
-          const tw = lerp(70, 130, rnd());
-          const pts = sampleCubic(
-            { x: bx, y: H + 80 },
-            { x: bx + lean * 0.25, y: H * 0.65 },
-            { x: bx + lean * 0.72, y: H * 0.25 },
-            { x: bx + lean, y: -80 },
-            16
-          );
-          paintSmoothBranch(ctx, pts, tw, tw * 0.58, PALETTE.shadow, '#1d4d4f', -side);
-        }
-      });
-
-      // --- B) TRONCOS PRINCIPAIS EM ARCO CATEDRAL (ESQUERDA E DIREITA) ---
-      const mainTrunks = [-1, 1].map((side) => {
-        const baseX = cx + side * (holeRx * lerp(1.06, 1.22, rnd()));
-        const mid1X = cx + side * (holeRx * lerp(0.96, 1.10, rnd()));
-        const mid2X = cx + side * (holeRx * lerp(0.84, 0.98, rnd()));
-        const topX  = cx + side * (holeRx * lerp(0.44, 0.66, rnd()));
-        const tw = lerp(110, 155, rnd());
-
-        const pts = sampleCubic(
-          { x: baseX, y: H * 1.02 },
-          { x: mid1X, y: H * 0.68 },
-          { x: mid2X, y: H * 0.30 },
-          { x: topX,  y: -70 },
-          22
-        );
-        // Raiz / base orgânica se fundindo à barranca
-        const rootPts = sampleCubic(
-          { x: baseX + side * 120, y: H + 80 },
-          { x: baseX + side * 55,  y: H * 0.92 },
-          pts[2],
-          pts[5],
-          10
-        );
-        paintSmoothBranch(ctx, rootPts, tw * 1.75, tw * 0.98, PALETTE.deep, '#1d4c4c', -side);
-        paintSmoothBranch(ctx, pts, tw * 1.18, tw * 0.44, PALETTE.deep, '#2b6661', -side);
-        return { side, pts, tw };
-      });
-
-      // --- C) GALHOS ARQUEADOS PARA CIMA (ABÓBADA NATURAL, SEM BARRAS HORIZONTAIS) ---
-      mainTrunks.forEach(({ side, pts, tw }) => {
-        const branchCount = 4;
-        for (let b = 0; b < branchCount; b++) {
-          const idx = 11 + Math.floor(rnd() * 9); // nasce alto no tronco
-          const origin = pts[Math.min(pts.length - 1, idx)];
-          const reach = lerp(holeRx * 0.55, holeRx * 1.05, rnd());
-          const lift = lerp(110, 230, rnd());
-          const bPts = sampleCubic(
-            origin,
-            { x: origin.x - side * reach * 0.38, y: origin.y - lift * 0.45 },
-            { x: origin.x - side * reach * 0.78, y: origin.y - lift * 0.92 },
-            { x: origin.x - side * reach,        y: origin.y - lift * 0.85 },
-            14
-          );
-          paintSmoothBranch(ctx, bPts, tw * lerp(0.22, 0.34, rnd()), 4, PALETTE.deep, '#39735d', 1);
-
-          // Ramo secundário delicado
-          const mid = bPts[7];
-          const subPts = sampleCubic(
-            mid,
-            { x: mid.x - side * 45, y: mid.y - 35 },
-            { x: mid.x - side * 85, y: mid.y - 75 },
-            { x: mid.x - side * 120, y: mid.y - 115 },
-            8
-          );
-          paintSmoothBranch(ctx, subPts, 9, 2, PALETTE.deep, null, 0);
-        }
-      });
-
-      // --- D) COPA DE FOLHAGENS NO TOPO (MASSAS GOUACHE + PINCELADAS DE FOLHAS) ---
-      // 1. Sombra profunda formando a moldura superior e cantos
-      for (let i = 0; i < 26; i++) {
-        const ang = lerp(-Math.PI * 1.08, 0.08, i / 25);
-        const dist = lerp(0.96, 1.38, rnd());
-        const fx = cx + Math.cos(ang) * holeRx * dist;
-        const fy = cy + Math.sin(ang) * holeRy * dist - H * 0.07;
-        paintLeafCluster(ctx, rnd, fx, fy, 130, 82, 28, [PALETTE.deep, PALETTE.shadow, PALETTE.darkTeal], 14, 30, PALETTE.deep, 0.95);
-      }
-
-      // 2. Meio-tom verde-petróleo/esmeralda na borda do arco
-      for (let i = 0; i < 20; i++) {
-        const ang = lerp(-Math.PI * 0.96, -0.04, i / 19);
-        const fx = cx + Math.cos(ang) * holeRx * lerp(0.84, 1.05, rnd());
-        const fy = cy + Math.sin(ang) * holeRy * lerp(0.82, 1.02, rnd()) - H * 0.03;
-        paintLeafCluster(ctx, rnd, fx, fy, 88, 56, 22, [PALETTE.leafDeep, PALETTE.leafDark, PALETTE.leafMid], 10, 22, PALETTE.leafDeep, 0.90);
-      }
-
-      // 3. Luz verde-lima vibrante (#8ac959 / #c4ef78) nas folhas tocadas pelo sol
-      for (let i = 0; i < 11; i++) {
-        const ang = lerp(-Math.PI * 0.82, -Math.PI * 0.16, rnd());
-        const fx = cx + Math.cos(ang) * holeRx * lerp(0.76, 0.94, rnd());
-        const fy = cy + Math.sin(ang) * holeRy * lerp(0.74, 0.92, rnd()) - H * 0.02;
-        paintGouacheCloud(ctx, fx, fy, 46, 30, PALETTE.lime, 0.22);
-        paintLeafCluster(ctx, rnd, fx, fy, 56, 34, 18, [PALETTE.leafSun, PALETTE.lime, PALETTE.limeHot], 6, 15, null, 0.92);
-      }
-
-      // --- E) BARRANCAS INCLINADAS & ARBUSTOS (SEM BORDA RETANGULAR EMBAIXO!) ---
-      [-1, 1].forEach((side) => {
-        const topY = H * lerp(0.55, 0.62, rnd());
-        const innerX = cx + side * holeRx * lerp(0.30, 0.42, rnd());
-        const innerY = H * lerp(0.84, 0.90, rnd());
-
-        // Massas gouache suaves formando a encosta (sem linha reta no fundo!)
-        for (let i = 0; i < 12; i++) {
-          const t = i / 11;
-          const bx = lerp(cx + side * holeRx * 1.48, innerX + side * 24, t);
-          const by = lerp(topY + 30, innerY + 25, Math.pow(t, 0.88)) + (rnd() - 0.5) * 32;
-          paintGouacheCloud(ctx, bx, by + 35, 130, 85, PALETTE.deep, 0.78);
-          paintLeafCluster(ctx, rnd, bx, by, 78, 50, 22, [PALETTE.deep, PALETTE.shadow, PALETTE.leafDark, PALETTE.leafMid], 10, 22, PALETTE.shadow, 0.94);
-        }
-
-        // Samambaias inclinadas para a trilha
-        for (let f = 0; f < 5; f++) {
-          const t = lerp(0.28, 0.95, rnd());
-          const fx = lerp(cx + side * holeRx * 1.15, innerX + side * 28, t);
-          const fy = lerp(topY + 42, innerY + 28, t);
-          const baseAng = side < 0 ? lerp(-0.85, -0.15, rnd()) : lerp(-Math.PI + 0.15, -Math.PI + 0.85, rnd());
-          paintFern(ctx, rnd, fx, fy, lerp(58, 108, rnd()), baseAng, -side * 0.055, PALETTE.leafDark, PALETTE.lime);
-        }
-
-        // Luz verde-lima vibrante tocando o topo dos arbustos nas margens da trilha
-        for (let i = 0; i < 8; i++) {
-          const t = lerp(0.32, 0.94, rnd());
-          const lx = lerp(cx + side * holeRx * 0.98, innerX + side * 20, t);
-          const ly = lerp(topY + 12, innerY - 10, Math.pow(t, 0.9)) + (rnd() - 0.5) * 16;
-          paintGouacheCloud(ctx, lx, ly, 42, 24, PALETTE.lime, 0.24);
-          paintLeafCluster(ctx, rnd, lx, ly, 46, 26, 16, [PALETTE.leafSun, PALETTE.lime, PALETTE.limeHot], 6, 14, null, 0.92);
-        }
-      });
-
-      // --- F) DETALHES ORGÂNICOS NA TRILHA (MANCHAS DE SOL SUAVES + RAIZ, ZERO FILLRECT!) ---
-      for (let i = 0; i < 4; i++) {
-        const px = cx + (rnd() - 0.5) * holeRx * 0.78;
-        const py = lerp(H * 0.84, H * 0.94, rnd());
-        const prx = lerp(42, 95, rnd());
-        const pry = lerp(10, 20, rnd());
-        paintGouacheCloud(ctx, px, py, prx, pry, PALETTE.limeHot, 0.34);
-        paintLeafCluster(ctx, rnd, px, py, prx * 0.52, pry * 0.65, 8, [PALETTE.lime, PALETTE.limeHot, PALETTE.leafSun], 4, 10, null, 0.82);
-      }
-
-      if (variantIndex % 2 === 0) {
-        const yRoot = lerp(H * 0.85, H * 0.92, rnd());
-        const rPts = sampleCubic(
-          { x: cx - holeRx * 0.62, y: yRoot + 20 },
-          { x: cx - holeRx * 0.18, y: yRoot + 4 },
-          { x: cx + holeRx * 0.24, y: yRoot - 8 },
-          { x: cx + holeRx * 0.62, y: yRoot + 8 },
-          12
-        );
-        paintSmoothBranch(ctx, rPts, 18, 10, PALETTE.shadow, '#7ea862', -1);
-      }
-
-      // Máscara suave na borda inferior (UM único fillRect com gradiente contínuo)
-      ctx.save();
-      ctx.globalCompositeOperation = 'destination-in';
-      const maskGrad = ctx.createLinearGradient(0, 0, 0, H);
-      maskGrad.addColorStop(0.00, 'rgba(0,0,0,1)');
-      maskGrad.addColorStop(0.86, 'rgba(0,0,0,1)');
-      maskGrad.addColorStop(1.00, 'rgba(0,0,0,0)');
-      ctx.fillStyle = maskGrad;
-      ctx.fillRect(0, 0, W, H);
-      ctx.restore();
-
-      return canvas;
-    }
-
-    // =========================================================================
-    // 6. INICIALIZAÇÃO DO CANVAS PRINCIPAL E CACHE DAS CAMADAS PINTADAS
+    // 3. CANVAS 2D & CARREGAMENTO DA ILUSTRAÇÃO
     // =========================================================================
     const canvas = document.getElementById('scene');
     const ctx = canvas.getContext('2d', { alpha: false });
@@ -628,15 +149,12 @@
     resize();
     window.addEventListener('resize', resize);
 
-    const backdropCanvas = createBackdropCanvas();
-    const archCanvases = [];
-    for (let i = 0; i < CONFIG.archVariants; i++) {
-      archCanvases.push(createArchCanvas(i));
-    }
+    const bgImg = new Image();
+    let bgReady = false;
+    bgImg.onload = () => { bgReady = true; };
+    bgImg.src = CONFIG.bgSrc;
 
-    // =========================================================================
-    // 7. CARREGAMENTO DE SPRITES FUTUROS (SCENE_SPRITES)
-    // =========================================================================
+    // Carrega sprites futuros
     const loadedSprites = SCENE_SPRITES.map((spec, idx) => {
       const anims = Array.isArray(spec.animation) ? spec.animation : [spec.animation || 'none'];
       const entry = {
@@ -645,35 +163,33 @@
         clickable: anims.includes('click'),
         img: null,
         ready: false,
-        seed: idx * 3.7 + 1.1,
+        seed: idx * 3.1 + 1.0,
         screenRect: null
       };
       const img = new Image();
       img.onload = () => { entry.img = img; entry.ready = true; };
-      img.onerror = () => console.warn('Sprite não encontrado:', spec.src);
       img.src = spec.src;
       return entry;
     });
 
     // =========================================================================
-    // 8. PARTÍCULAS DE PÓLEN / VAGA-LUMES DOURADOS (DELICADOS COMO NA REFERÊNCIA)
+    // 4. VAGA-LUMES DOURADOS SUTIS FLUTUANDO POR CIMA
     // =========================================================================
-    const pRnd = mulberry32(4242);
-    const particles = [];
-    for (let i = 0; i < CONFIG.particleCount; i++) {
-      particles.push({
-        z: pRnd() * CONFIG.layerCount,
-        angle: pRnd() * Math.PI * 2,
-        radius: 0.05 + Math.pow(pRnd(), 0.72) * 0.44,
-        size: 0.8 + Math.pow(pRnd(), 2.8) * 1.9, // pontinhos delicados e nítidos
-        phase: pRnd() * Math.PI * 2,
-        speed: 0.7 + pRnd() * 1.5,
-        warm: pRnd() < 0.78
+    const fireflies = [];
+    for (let i = 0; i < CONFIG.fireflyCount; i++) {
+      fireflies.push({
+        depth: Math.random(),                       // profundidade contínua [0, 1)
+        angle: Math.random() * Math.PI * 2,
+        radius: 0.05 + Math.pow(Math.random(), 0.7) * 0.50,
+        size: 1.0 + Math.pow(Math.random(), 2.5) * 2.2,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.6 + Math.random() * 1.4,
+        warm: Math.random() < 0.8
       });
     }
 
     // =========================================================================
-    // 9. CONTROLES DE CAMINHADA (APENAS FRENTE E TRÁS, TRAVADO EM distance = 0)
+    // 5. CONTROLES (APENAS FRENTE E TRÁS: W/S, SETAS, SCROLL, TOQUE)
     // =========================================================================
     const keys = { forward: false, backward: false };
     let distance = 0;
@@ -686,8 +202,7 @@
 
     const modal = document.getElementById('inspect-modal');
     const isModalOpen = () => modal.classList.contains('active');
-
-    function closeModal() { modal.classList.remove('active'); }
+    const closeModal = () => modal.classList.remove('active');
     document.getElementById('modal-close').addEventListener('click', closeModal);
     modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
@@ -702,18 +217,24 @@
     });
     window.addEventListener('blur', () => { keys.forward = false; keys.backward = false; });
 
-    function addImpulse(dv) {
-      velocity = clamp(velocity + dv, -CONFIG.maxSpeed * 1.6, CONFIG.maxSpeed * 1.6);
+    function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+    function smoothstep(e0, e1, x) {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
     }
 
-    // Scroll do mouse: rolar para frente/baixo = avançar na trilha
+    function addImpulse(dv) {
+      velocity = clamp(velocity + dv, -CONFIG.maxSpeed * 1.8, CONFIG.maxSpeed * 1.8);
+    }
+
+    // Scroll: rolar para frente/baixo avança; para trás/cima recua
     window.addEventListener('wheel', (e) => {
       if (isModalOpen()) return;
       const delta = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
-      addImpulse(delta * 0.0038);
+      addImpulse(delta * 0.0018);
     }, { passive: true });
 
-    // Mobile touch: arrastar o dedo para cima = avançar; para baixo = recuar
+    // Toque mobile: arrastar para cima avança; para baixo recua
     let lastTouchY = null;
     window.addEventListener('touchstart', (e) => {
       lastTouchY = e.touches[0].clientY;
@@ -721,12 +242,12 @@
     window.addEventListener('touchmove', (e) => {
       if (isModalOpen() || lastTouchY === null) return;
       const y = e.touches[0].clientY;
-      const dy = lastTouchY - y;
+      addImpulse((lastTouchY - y) * 0.008);
       lastTouchY = y;
-      addImpulse(dy * 0.018);
     }, { passive: true });
     window.addEventListener('touchend', () => { lastTouchY = null; });
 
+    // Interação com sprites clicáveis
     function hitSprite(mx, my) {
       let best = null;
       for (const s of loadedSprites) {
@@ -738,12 +259,9 @@
       }
       return best;
     }
-
     canvas.addEventListener('mousemove', (e) => {
-      if (isModalOpen()) return;
-      canvas.style.cursor = hitSprite(e.clientX, e.clientY) ? 'pointer' : 'default';
+      if (!isModalOpen()) canvas.style.cursor = hitSprite(e.clientX, e.clientY) ? 'pointer' : 'default';
     });
-
     canvas.addEventListener('click', (e) => {
       if (isModalOpen()) return;
       const hit = hitSprite(e.clientX, e.clientY);
@@ -755,127 +273,8 @@
     });
 
     // =========================================================================
-    // 10. PROJEÇÃO MULTIPLANO & RENDERIZAÇÃO A 60 FPS
+    // 6. LOOP PRINCIPAL (DROSTE / INFINITE ZOOM + VAGA-LUMES + VINHETA)
     // =========================================================================
-    function scaleAtDepth(z) {
-      const u = z / CONFIG.layerCount;
-      return CONFIG.minScale * Math.pow(CONFIG.maxScale / CONFIG.minScale, 1 - u);
-    }
-
-    function drawLightRays(vpX, vpY, time, baseScale) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      const rays = [
-        { ox: -120, w: 145, ang: 0.25, a: 0.10, spd: 0.42 },
-        { ox: -10,  w: 185, ang: 0.16, a: 0.13, spd: 0.33 },
-        { ox: 95,   w: 125, ang: 0.08, a: 0.08, spd: 0.52 }
-      ];
-      for (let i = 0; i < rays.length; i++) {
-        const r = rays[i];
-        const pulse = 0.72 + 0.28 * Math.sin(time * r.spd + i * 2.1);
-        ctx.save();
-        ctx.translate(vpX + r.ox * baseScale, vpY - viewH * 0.52);
-        ctx.rotate(r.ang + Math.sin(time * 0.2 + i) * 0.015);
-        const h = viewH * 1.25;
-        const w = r.w * baseScale;
-        const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0.0, `rgba(218, 252, 226, ${r.a * pulse})`);
-        g.addColorStop(0.45, `rgba(168, 230, 207, ${r.a * 0.72 * pulse})`);
-        g.addColorStop(1.0, 'rgba(168, 230, 207, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.moveTo(-w * 0.35, 0);
-        ctx.lineTo(w * 0.35, 0);
-        ctx.lineTo(w * 0.85, h);
-        ctx.lineTo(-w * 0.85, h);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-      ctx.restore();
-    }
-
-    function drawMistVeil(vpX, vpY, strength) {
-      const r = Math.max(viewW, viewH) * 0.66;
-      const g = ctx.createRadialGradient(vpX, vpY, 6, vpX, vpY, r);
-      g.addColorStop(0.0, `rgba(168, 230, 207, ${strength})`);
-      g.addColorStop(0.40, `rgba(88, 174, 158, ${strength * 0.62})`);
-      g.addColorStop(0.80, `rgba(20, 58, 62, ${strength * 0.22})`);
-      g.addColorStop(1.0, 'rgba(7, 19, 20, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, viewW, viewH);
-    }
-
-    function drawParticlesInBand(zNear, zFar, vpX, vpY, baseScale, time) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        const pz = ((p.z - distance) % CONFIG.layerCount + CONFIG.layerCount) % CONFIG.layerCount;
-        if (pz < zNear || pz >= zFar) continue;
-
-        const sc = scaleAtDepth(pz);
-        const fadeIn = smoothstep(CONFIG.layerCount, CONFIG.layerCount - 1.4, pz);
-        const fadeOut = smoothstep(0.12, 0.85, pz);
-        const twinkle = 0.45 + 0.55 * Math.sin(time * p.speed + p.phase);
-        const alpha = fadeIn * fadeOut * twinkle * 0.95;
-        if (alpha <= 0.01) continue;
-
-        const driftX = Math.sin(time * 0.55 + p.phase) * 0.024 + Math.cos(time * 0.23 + p.phase) * 0.012;
-        const driftY = Math.cos(time * 0.48 + p.phase * 1.3) * 0.022;
-        const sx = vpX + (Math.cos(p.angle) * p.radius + driftX) * CONFIG.archW * baseScale * sc;
-        const sy = vpY + (Math.sin(p.angle) * p.radius + driftY) * CONFIG.archH * baseScale * sc;
-        if (sx < -24 || sx > viewW + 24 || sy < -24 || sy > viewH + 24) continue;
-
-        const rad = clamp(p.size * (0.55 + sc * 0.62), 1.0, 4.2);
-        const coreCol = p.warm ? '255, 244, 196' : '218, 255, 194';
-        const haloCol = p.warm ? '255, 206, 98'  : '156, 234, 146';
-
-        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rad * 2.6);
-        g.addColorStop(0.0, `rgba(${coreCol}, ${alpha})`);
-        g.addColorStop(0.35, `rgba(${haloCol}, ${alpha * 0.58})`);
-        g.addColorStop(1.0, `rgba(${haloCol}, 0)`);
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(sx, sy, rad * 2.6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    function drawSpritesInBand(zNear, zFar, vpX, vpY, baseScale, time) {
-      for (const s of loadedSprites) {
-        if (!s.ready) continue;
-        const sz = s.distance - distance;
-        if (sz < zNear || sz >= zFar) continue;
-
-        const sc = scaleAtDepth(sz);
-        const fadeIn = smoothstep(CONFIG.layerCount, CONFIG.layerCount - 1.2, sz);
-        const fadeOut = smoothstep(0.08, 0.55, sz);
-        const alpha = fadeIn * fadeOut;
-        if (alpha <= 0.01) continue;
-
-        let swayRot = 0;
-        let floatY = 0;
-        if (s.anims.includes('sway'))  swayRot = Math.sin(time * 1.6 + s.seed) * 0.045;
-        if (s.anims.includes('float')) floatY  = Math.sin(time * 2.0 + s.seed) * 14 * sc * baseScale;
-
-        const w = s.img.naturalWidth * (s.scale || 1) * baseScale * sc * 0.55;
-        const h = s.img.naturalHeight * (s.scale || 1) * baseScale * sc * 0.55;
-        const sx = vpX + (s.x || 0) * CONFIG.archW * baseScale * sc;
-        const sy = vpY + (s.y || 0) * CONFIG.archH * baseScale * sc + floatY;
-
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.translate(sx, sy);
-        if (swayRot) ctx.rotate(swayRot);
-        ctx.drawImage(s.img, -w * 0.5, -h * 0.5, w, h);
-        ctx.restore();
-
-        s.screenRect = { x: sx - w * 0.5, y: sy - h * 0.5, w, h, z: sz };
-      }
-    }
-
     let lastTime = performance.now();
 
     function frame(now) {
@@ -884,13 +283,13 @@
       lastTime = now;
       const time = now * 0.001;
 
-      // --- 1) Física da caminhada (inércia suave + limite mínimo distance = 0) ---
+      // Física da caminhada com inércia suave (travado em distance = 0)
       const input = isModalOpen() ? 0 : (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
       if (input !== 0) {
         velocity += (input * CONFIG.maxSpeed - velocity) * (1 - Math.exp(-dt * CONFIG.accel));
       } else {
         velocity *= Math.exp(-dt * CONFIG.friction);
-        if (Math.abs(velocity) < 0.002) velocity = 0;
+        if (Math.abs(velocity) < 0.001) velocity = 0;
       }
 
       distance += velocity * dt;
@@ -899,86 +298,131 @@
         velocity = Math.max(0, velocity);
       }
 
-      // --- 2) Head bobbing 2D sutil (apenas enquanto o usuário estiver andando) ---
+      // Head bobbing 2D sutil apenas enquanto anda
       const speed = Math.abs(velocity);
       const targetBob = clamp(speed / CONFIG.maxSpeed, 0, 1);
       bobAmp += (targetBob - bobAmp) * (1 - Math.exp(-dt * 6.5));
-      stridePhase += speed * dt * 6.2;
+      stridePhase += speed * dt * 11.5;
 
-      const bobY = Math.sin(stridePhase * 2) * 11 * bobAmp;
-      const bobX = Math.sin(stridePhase) * 4.5 * bobAmp;
+      const bobY = Math.sin(stridePhase * 2) * 9 * bobAmp;
+      const bobX = Math.sin(stridePhase) * 3.5 * bobAmp;
 
-      const baseScale = Math.max(viewW / CONFIG.archW, viewH / CONFIG.archH);
-      const vpX = viewW * CONFIG.vpX + bobX;
-      const vpY = viewH * CONFIG.vpY + bobY;
+      // Fundo base
+      ctx.fillStyle = '#071314';
+      ctx.fillRect(0, 0, viewW, viewH);
 
-      for (const s of loadedSprites) s.screenRect = null;
+      const vpScreenX = viewW * 0.5 + bobX;
+      const vpScreenY = viewH * 0.54 + bobY;
 
-      // --- 3) Fundo distante + chão contínuo da trilha ---
-      const bdScale = Math.max(viewW / backdropCanvas.width, viewH / backdropCanvas.height) * 1.08;
-      const bdW = backdropCanvas.width * bdScale;
-      const bdH = backdropCanvas.height * bdScale;
-      const bdX = viewW * 0.5 - bdW * 0.5 + bobX * 0.22;
-      const bdY = viewH * 0.5 - bdH * 0.5 + bobY * 0.22;
-      ctx.drawImage(backdropCanvas, bdX, bdY, bdW, bdH);
+      // --- 3 cópias da ilustração original em efeito Droste / Infinite Zoom ---
+      if (bgReady) {
+        const baseScale = Math.max(viewW / bgImg.width, viewH / bgImg.height) * CONFIG.overscan;
+        const ratio = CONFIG.maxScale / CONFIG.minScale;
 
-      drawLightRays(vpX, vpY, time, baseScale);
+        // Calcula progresso p ∈ [0, 1) de cada cópia e ordena da menor (fundo) para a maior (frente)
+        const stack = [];
+        for (let i = 0; i < CONFIG.layers; i++) {
+          const p = ((distance + i / CONFIG.layers) % 1 + 1) % 1;
+          stack.push(p);
+        }
+        stack.sort((a, b) => a - b);
 
-      // --- 4) Pool Multiplano 2D (do arco mais distante até o mais próximo) ---
-      const baseIdx = Math.floor(distance);
-      const frac = distance - baseIdx;
+        for (let k = 0; k < stack.length; k++) {
+          const p = stack[k];
+          // Escala exponencial suave de minScale (0.85) até maxScale (2.25)
+          const sc = CONFIG.minScale * Math.pow(ratio, p);
+          // A camada de trás fica 100% opaca; conforme avança para frente (p > 0.45), faz crossfade suave até 0
+          const alpha = k === 0 ? 1.0 : 1.0 - smoothstep(0.45, 1.0, p);
+          if (alpha <= 0.004) continue;
 
-      for (let i = CONFIG.layerCount - 1; i >= 0; i--) {
-        const z = i + (1 - frac);
-        const zNext = z - 1;
-        const archIdx = baseIdx + i + 1;
-        const variant = ((archIdx % CONFIG.archVariants) + CONFIG.archVariants) % CONFIG.archVariants;
-        const flipX = (archIdx & 1) === 1 ? -1 : 1;
+          const drawW = bgImg.width * baseScale * sc;
+          const drawH = bgImg.height * baseScale * sc;
 
-        const sc = scaleAtDepth(z);
-        const fadeIn  = smoothstep(CONFIG.layerCount, CONFIG.layerCount - 1.15, z);
-        const fadeOut = smoothstep(0.02, 0.34, z);
-        const alpha = fadeIn * fadeOut;
-
-        if (alpha > 0.005) {
-          const arch = archCanvases[variant];
-          const drawW = CONFIG.archW * baseScale * sc;
-          const drawH = CONFIG.archH * baseScale * sc;
-
-          const windX = Math.sin(time * 0.65 + archIdx * 1.7) * 2.2 * sc;
-          const windY = Math.cos(time * 0.52 + archIdx * 1.3) * 1.4 * sc;
-
-          const parallax = clamp(1 - z / CONFIG.layerCount, 0, 1);
-          const ox = vpX + bobX * parallax * 0.55 + windX;
-          const oy = vpY + bobY * parallax * 0.55 + windY;
+          // Leve movimento de respiração + paralaxe do head bobbing
+          const ox = vpScreenX + bobX * p * 0.35;
+          const oy = vpScreenY + bobY * p * 0.35;
 
           ctx.save();
           ctx.globalAlpha = alpha;
-          ctx.translate(ox, oy);
-          if (flipX < 0) ctx.scale(-1, 1);
           ctx.drawImage(
-            arch,
-            -drawW * CONFIG.vpX,
-            -drawH * CONFIG.vpY,
+            bgImg,
+            ox - drawW * CONFIG.vpX,
+            oy - drawH * CONFIG.vpY,
             drawW,
             drawH
           );
           ctx.restore();
         }
-
-        const mistAlpha = lerp(0.03, 0.19, clamp(z / CONFIG.layerCount, 0, 1));
-        drawMistVeil(vpX, vpY, mistAlpha);
-
-        drawSpritesInBand(Math.max(0, zNext), z, vpX, vpY, baseScale, time);
-        drawParticlesInBand(Math.max(0, zNext), z, vpX, vpY, baseScale, time);
       }
 
-      // --- 5) Vinheta cinematográfica escura nas bordas ---
+      // --- Sprites futuros (SCENE_SPRITES) ---
+      for (const s of loadedSprites) {
+        s.screenRect = null;
+        if (!s.ready) continue;
+        const z = s.distance - distance;
+        if (z < -0.15 || z > 2.2) continue;
+        const p = 1 - z / 2.2;
+        const sc = 0.22 * Math.pow(10, p);
+        const alpha = smoothstep(2.2, 1.5, z) * smoothstep(-0.1, 0.25, z);
+        if (alpha <= 0.01) continue;
+
+        let rot = 0, floatY = 0;
+        if (s.anims.includes('sway'))  rot = Math.sin(time * 1.6 + s.seed) * 0.04;
+        if (s.anims.includes('float')) floatY = Math.sin(time * 2.0 + s.seed) * 10 * sc;
+
+        const unit = Math.min(viewW, viewH) * 0.5;
+        const w = s.img.naturalWidth * (s.scale || 1) * sc * 0.45;
+        const h = s.img.naturalHeight * (s.scale || 1) * sc * 0.45;
+        const sx = vpScreenX + (s.x || 0) * unit * sc;
+        const sy = vpScreenY + (s.y || 0) * unit * sc + floatY;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(sx, sy);
+        if (rot) ctx.rotate(rot);
+        ctx.drawImage(s.img, -w * 0.5, -h * 0.5, w, h);
+        ctx.restore();
+        s.screenRect = { x: sx - w * 0.5, y: sy - h * 0.5, w, h, z };
+      }
+
+      // --- Partículas sutis de vaga-lumes dourados flutuando ---
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const spread = Math.max(viewW, viewH);
+      for (let i = 0; i < fireflies.length; i++) {
+        const f = fireflies[i];
+        const p = ((f.depth + distance) % 1 + 1) % 1; // 0 = fundo -> 1 = frente
+        const sc = 0.25 * Math.pow(6.0, p);
+        const alpha = smoothstep(0.0, 0.25, p) * smoothstep(1.0, 0.72, p)
+                    * (0.45 + 0.55 * Math.sin(time * f.speed + f.phase)) * 0.85;
+        if (alpha <= 0.01) continue;
+
+        const driftX = Math.sin(time * 0.55 + f.phase) * 0.03;
+        const driftY = Math.cos(time * 0.45 + f.phase * 1.3) * 0.025;
+        const sx = vpScreenX + (Math.cos(f.angle) * f.radius + driftX) * spread * sc;
+        const sy = vpScreenY + (Math.sin(f.angle) * f.radius + driftY) * spread * sc;
+        if (sx < -20 || sx > viewW + 20 || sy < -20 || sy > viewH + 20) continue;
+
+        const rad = clamp(f.size * (0.6 + sc * 0.7), 1.0, 3.8);
+        const core = f.warm ? '255, 243, 196' : '215, 255, 195';
+        const halo = f.warm ? '255, 206, 102' : '156, 232, 146';
+        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rad * 2.8);
+        g.addColorStop(0.0, `rgba(${core}, ${alpha})`);
+        g.addColorStop(0.35, `rgba(${halo}, ${alpha * 0.55})`);
+        g.addColorStop(1.0, `rgba(${halo}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(sx, sy, rad * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // --- Vinheta escura suave nas bordas ---
       const vigR = Math.hypot(viewW, viewH) * 0.58;
-      const vig = ctx.createRadialGradient(viewW * 0.5, viewH * 0.48, vigR * 0.38, viewW * 0.5, viewH * 0.5, vigR);
+      const vig = ctx.createRadialGradient(viewW * 0.5, viewH * 0.5, vigR * 0.42, viewW * 0.5, viewH * 0.5, vigR);
       vig.addColorStop(0.0, 'rgba(7, 19, 20, 0)');
-      vig.addColorStop(0.70, 'rgba(7, 19, 20, 0.34)');
-      vig.addColorStop(1.0, 'rgba(4, 12, 13, 0.90)');
+      vig.addColorStop(0.72, 'rgba(7, 19, 20, 0.28)');
+      vig.addColorStop(1.0, 'rgba(4, 11, 12, 0.86)');
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, viewW, viewH);
     }
