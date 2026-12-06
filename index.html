@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
@@ -10,64 +10,56 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #070c09;
-      font-family: 'Georgia', serif;
+      background: #071314;
       user-select: none;
       -webkit-user-select: none;
       touch-action: none;
       overscroll-behavior: none;
     }
-    #canvas-container { position: fixed; inset: 0; }
-
-    /* Vinheta escura nas bordas */
-    .vignette {
+    #scene {
       position: fixed;
       inset: 0;
-      pointer-events: none;
-      z-index: 5;
-      background: radial-gradient(ellipse at 50% 45%, transparent 38%, rgba(4, 8, 6, 0.55) 70%, rgba(3, 6, 4, 0.95) 100%);
+      width: 100vw;
+      height: 100vh;
+      display: block;
     }
-
-    /* Fade-in inicial (sem textos) */
-    #fade {
-      position: fixed;
-      inset: 0;
-      background: #030504;
-      z-index: 30;
-      pointer-events: none;
-    }
-
-    /* Modal de inspeção (só abre ao clicar em objetos interativos futuros) */
+    /* Modal limpo — só aparece ao clicar em sprites configurados com animation: 'click' */
     #inspect-modal {
       position: fixed;
       inset: 0;
-      background: rgba(5, 8, 7, 0.85);
-      backdrop-filter: blur(6px);
+      background: rgba(5, 14, 15, 0.86);
+      backdrop-filter: blur(8px);
       display: none;
       align-items: center;
       justify-content: center;
       z-index: 20;
       padding: 2rem;
+      font-family: 'Georgia', serif;
     }
     #inspect-modal.active { display: flex; }
     .modal-card {
       max-width: 720px;
-      background: #111714;
-      border: 1px solid #2c3e35;
+      background: #0b1b1c;
+      border: 1px solid #2b5450;
       padding: 1.5rem;
-      color: #e2e8e4;
+      color: #dcf2e8;
       text-align: center;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
     }
-    .modal-card img { max-width: 100%; max-height: 65vh; margin-bottom: 1rem; border: 1px solid #3a4f44; }
-    .modal-card h3 { letter-spacing: 2px; font-weight: normal; }
-    .modal-card p { font-size: 0.9rem; color: #9cb3a6; margin-top: 0.5rem; }
+    .modal-card img {
+      max-width: 100%;
+      max-height: 65vh;
+      margin-bottom: 1rem;
+      border: 1px solid #356960;
+    }
+    .modal-card h3 { letter-spacing: 2px; font-weight: normal; color: #a8e6cf; }
+    .modal-card p { font-size: 0.92rem; color: #96bdb0; margin-top: 0.5rem; line-height: 1.5; }
     .close-btn {
-      margin-top: 1rem;
+      margin-top: 1.2rem;
       background: transparent;
-      border: 1px solid #6b8e7b;
-      color: #c5dfd0;
-      padding: 0.4rem 1.2rem;
+      border: 1px solid #6ba68e;
+      color: #c8efe0;
+      padding: 0.45rem 1.4rem;
       cursor: pointer;
       letter-spacing: 2px;
       font-size: 0.75rem;
@@ -75,635 +67,924 @@
   </style>
 </head>
 <body>
-  <div id="canvas-container"></div>
-  <div class="vignette"></div>
-  <div id="fade"></div>
+  <canvas id="scene"></canvas>
 
+  <!-- Modal de detalhes (aberto apenas ao clicar em sprites interativos) -->
   <div id="inspect-modal">
     <div class="modal-card">
-      <img id="modal-img" src="" alt="Artwork" />
+      <img id="modal-img" src="" alt="" />
       <h3 id="modal-title"></h3>
       <p id="modal-desc"></p>
-      <button class="close-btn" onclick="closeModal()">CLOSE</button>
+      <button class="close-btn" id="modal-close">CLOSE</button>
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
-
   <script>
-  // ===========================================================================
-  // 0. CONFIGURAÇÃO GERAL
-  // ===========================================================================
-  const CONFIG = {
-    fogColor: 0x070c09,
-    fogDensity: 0.032,
-    eyeHeight: 1.65,
-    startZ: 0,            // ponto de partida (não dá para andar para trás dele)
-    endZ: null,           // null = trilha infinita. Ex: -400 para travar no fim (galeria)
-    chunkLength: 24,      // comprimento de cada segmento de floresta
-    chunkCount: 7,        // segmentos ativos ao mesmo tempo (pool)
-    maxSpeed: 4.2,        // unidades/s andando
-    tex: 'assets/forest/'
-  };
+  (() => {
+    'use strict';
 
-  // Curva da trilha (a MESMA fórmula é usada nos shaders do chão e das partículas)
-  function pathX(z) {
-    return Math.sin(z * 0.045) * 2.2 + Math.sin(z * 0.017 + 1.3) * 1.6;
-  }
-  const PATH_GLSL = `
-    float pathX(float z) { return sin(z * 0.045) * 2.2 + sin(z * 0.017 + 1.3) * 1.6; }
-  `;
+    // =========================================================================
+    // 1. ESTRUTURA PRONTA PARA SPRITES / OBJETOS FUTUROS (SCENE_SPRITES)
+    // =========================================================================
+    // Adicione seus PNGs ilustrados aqui:
+    //   distance  : posição na trilha (>= 0; cada 1.0 = 1 arco de floresta)
+    //   x         : posição horizontal relativa ao centro (-0.4 = esquerda, 0 = centro, 0.4 = direita)
+    //   y         : posição vertical relativa ao centro (-0.3 = alto, 0.18 = chão)
+    //   scale     : tamanho base do sprite (1.0 = tamanho padrão)
+    //   animation : 'none' | 'sway' (vento) | 'float' (flutuar) | 'click' (abre modal)
+    //               Também aceita combinação em array, ex: ['float', 'click']
+    //   title     : título no modal (quando clicável)
+    //   desc      : descrição no modal (quando clicável)
+    const SCENE_SPRITES = [
+      // Exemplo — descomente e troque pelos seus PNGs:
+      // {
+      //   id: 'placa-inicio',
+      //   src: 'assets/placa.png',
+      //   distance: 2.8,
+      //   x: -0.22,
+      //   y: 0.18,
+      //   scale: 0.55,
+      //   animation: ['sway', 'click'],
+      //   title: 'Entrada da Trilha',
+      //   desc: 'Uma placa antiga coberta de musgo aponta para o coração da floresta.'
+      // },
+      // {
+      //   id: 'arco-jackalope',
+      //   src: 'assets/arco.png',
+      //   distance: 6.5,
+      //   x: 0,
+      //   y: 0.04,
+      //   scale: 1.15,
+      //   animation: 'none'
+      // },
+      // {
+      //   id: 'quadro-galeria-1',
+      //   src: 'assets/arte1.png',
+      //   distance: 14.0,
+      //   x: 0.24,
+      //   y: 0.02,
+      //   scale: 0.65,
+      //   animation: ['float', 'click'],
+      //   title: 'Estudo da Floresta #01',
+      //   desc: 'Ilustração digital • Galeria Feral Jackalope'
+      // }
+    ];
 
-  // ===========================================================================
-  // 1. WAYPOINTS — pontos da jornada no eixo Z (objetos futuros / galeria)
-  // ===========================================================================
-  // z            : posição na trilha (negativo = mais para dentro da floresta)
-  // clearRadius  : abre uma clareira (remove árvores) em volta do ponto
-  // triggerRadius: distância que dispara onEnter / onLeave
-  // objects      : PNGs posicionados relativos ao waypoint
-  //   anim: 'none' | 'sway' | 'float' | 'pulse' | 'flicker'
-  //   interactive: true abre o modal com title/desc ao clicar
-  const WAYPOINTS = [
-    // {
-    //   id: 'arco-jackalope',
-    //   z: -60,
-    //   clearRadius: 8,
-    //   triggerRadius: 12,
-    //   objects: [
-    //     { src: 'assets/arco.png', x: 0, y: 0, z: 0, width: 10, height: 8, anim: 'none' }
-    //   ],
-    //   onEnter: () => console.log('chegou no arco'),
-    //   onLeave: () => console.log('saiu do arco')
-    // },
-    // {
-    //   id: 'galeria',
-    //   z: -400,
-    //   clearRadius: 20,
-    //   objects: [
-    //     { src: 'assets/arte1.png', x: -3.5, y: 1.8, z: 0, width: 3.2, height: 4.2,
-    //       anim: 'float', interactive: true,
-    //       title: 'IVANTILL — STUDY #01', desc: 'Digital Illustration • Clip Studio Paint' }
-    //   ]
-    // }
-  ];
-
-  // ===========================================================================
-  // 2. CENA, CÂMERA, RENDERER
-  // ===========================================================================
-  const container = document.getElementById('canvas-container');
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(CONFIG.fogColor);
-  scene.fog = new THREE.FogExp2(CONFIG.fogColor, CONFIG.fogDensity);
-
-  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 220);
-  camera.position.set(0, CONFIG.eyeHeight, CONFIG.startZ);
-  scene.add(camera);
-
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-  renderer.setSize(innerWidth, innerHeight);
-  container.appendChild(renderer.domElement);
-
-  // Luzes: céu esverdeado + luz filtrada vindo do fundo/alto da floresta
-  scene.add(new THREE.HemisphereLight(0xc4e0a8, 0x101a12, 1.25));
-  const sun = new THREE.DirectionalLight(0xeaffc8, 0.9);
-  sun.position.set(0.4, 1, -0.7);
-  scene.add(sun);
-
-  // ===========================================================================
-  // 3. TEXTURAS
-  // ===========================================================================
-  const manager = new THREE.LoadingManager();
-  const loader = new THREE.TextureLoader(manager);
-  function tex(name, wrap = THREE.ClampToEdgeWrapping) {
-    const t = loader.load(CONFIG.tex + name);
-    t.wrapS = t.wrapT = wrap;
-    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    return t;
-  }
-  const T = {
-    backdrop: tex('backdrop.jpg'),
-    moss: tex('moss.jpg', THREE.MirroredRepeatWrapping),
-    bark: ['bark1.jpg', 'bark2.jpg', 'bark3.jpg'].map(n => {
-      const t = tex(n, THREE.MirroredRepeatWrapping);
-      t.repeat.set(2, 5);
-      return t;
-    }),
-    foliage: ['foliage1.png', 'foliage2.png', 'foliage3.png'].map(n => tex(n)),
-    fern: ['fern1.png', 'fern2.png', 'fern3.png'].map(n => tex(n)),
-    ray: tex('ray.png')
-  };
-
-  // Fade-in quando tudo carregar
-  manager.onLoad = () => gsap.to('#fade', { opacity: 0, duration: 2.4, ease: 'power2.inOut' });
-  manager.onError = (url) => console.warn('Falha ao carregar', url);
-  setTimeout(() => gsap.to('#fade', { opacity: 0, duration: 1.5 }), 6000); // fallback
-
-  // ===========================================================================
-  // 4. FUNDO DISTANTE (a imagem de referência, acompanhando a câmera)
-  // ===========================================================================
-  // O horizonte da imagem (≈60% da altura) fica alinhado à altura dos olhos.
-  const BD_DIST = 110, BD_W = 320, BD_H = BD_W * (1536 / 2752), BD_HORIZON = 0.60;
-  const backdrop = new THREE.Mesh(
-    new THREE.PlaneGeometry(BD_W, BD_H),
-    new THREE.MeshBasicMaterial({ map: T.backdrop, fog: false, depthWrite: false, color: 0xd8e0d8 })
-  );
-  backdrop.position.set(0, BD_H * BD_HORIZON - BD_H / 2, -BD_DIST);
-  backdrop.renderOrder = -10;
-  camera.add(backdrop);
-
-  // ===========================================================================
-  // 5. CHÃO INFINITO (musgo + trilha sinuosa brilhante) — shader com RepeatWrapping
-  // ===========================================================================
-  const groundMat = new THREE.ShaderMaterial({
-    fog: true,
-    uniforms: THREE.UniformsUtils.merge([
-      THREE.UniformsLib.fog,
-      { uMoss: { value: null }, uTime: { value: 0 } }
-    ]),
-    vertexShader: `
-      varying vec3 vWorld;
-      #include <fog_pars_vertex>
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorld = wp.xyz;
-        vec4 mvPosition = viewMatrix * wp;
-        gl_Position = projectionMatrix * mvPosition;
-        #include <fog_vertex>
-      }
-    `,
-    fragmentShader: `
-      uniform sampler2D uMoss;
-      uniform float uTime;
-      varying vec3 vWorld;
-      #include <fog_pars_fragment>
-      ${PATH_GLSL}
-      void main() {
-        vec2 uv = vWorld.xz / 4.5;
-        vec3 a = texture2D(uMoss, uv).rgb;
-        vec3 b = texture2D(uMoss, uv * 0.31 + vec2(0.37, 0.71)).rgb;
-        vec3 col = mix(a, b, 0.45) * 1.05;
-
-        float dx = vWorld.x - pathX(vWorld.z);
-        // faixa de terra pisada
-        float band = exp(-dx * dx / 0.45);
-        col = mix(col, col * 0.75 + vec3(0.035, 0.04, 0.02), band * 0.55);
-        // fios de luz da trilha (como na referência)
-        float s1 = exp(-pow(dx - 0.13 * sin(vWorld.z * 0.8), 2.0) / 0.0045);
-        float s2 = exp(-pow(dx + 0.16 * sin(vWorld.z * 0.55 + 1.0), 2.0) / 0.003);
-        float s3 = exp(-pow(dx - 0.05 * sin(vWorld.z * 1.3 + 2.0), 2.0) / 0.002);
-        float flow = 0.6 + 0.4 * sin(vWorld.z * 1.4 + uTime * 1.6);
-        vec3 glow = vec3(0.80, 0.96, 0.58);
-        col += glow * (s1 * 0.85 + s2 * 0.55 + s3 * 0.4) * flow;
-        col += vec3(0.22, 0.36, 0.12) * exp(-dx * dx / 0.7) * 0.35;
-        gl_FragColor = vec4(col, 1.0);
-        #include <fog_fragment>
-      }
-    `
-  });
-  groundMat.uniforms.uMoss.value = T.moss;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 260), groundMat);
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
-
-  // ===========================================================================
-  // 6. GEOMETRIAS / MATERIAIS COMPARTILHADOS DA FLORESTA
-  // ===========================================================================
-  // Tronco: cilindro unitário com afunilamento, raízes (flare) e irregularidade
-  function makeTrunkGeometry() {
-    const g = new THREE.CylinderGeometry(1, 1, 1, 16, 24, true);
-    g.translate(0, 0.5, 0);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const ang = Math.atan2(z, x);
-      let r = 1 - 0.38 * y;                                   // afunila
-      r *= 1 + 0.9 * Math.exp(-y * 55) * (0.7 + 0.3 * Math.sin(ang * 5)); // raízes
-      r *= 1 + 0.05 * Math.sin(ang * 3 + y * 20) + 0.03 * Math.sin(ang * 7);
-      p.setX(i, Math.cos(ang) * r);
-      p.setZ(i, Math.sin(ang) * r);
-    }
-    g.computeVertexNormals();
-    return g;
-  }
-  const trunkGeo = makeTrunkGeometry();
-  const barkMats = T.bark.map(t => new THREE.MeshLambertMaterial({ map: t }));
-
-  const foliageGeo = new THREE.PlaneGeometry(1, 0.75);
-  const fernGeo = new THREE.PlaneGeometry(1, 0.375);
-  fernGeo.translate(0, 0.1875, 0);
-  const rayGeo = new THREE.PlaneGeometry(1, 1);
-
-  const cardMat = (map, tint) => new THREE.MeshBasicMaterial({
-    map, color: tint, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide
-  });
-  // Variações de tonalidade (próximo = mais escuro/contraste, como na foto)
-  const foliageMats = [], fernMats = [];
-  [0xb8c8b0, 0x8fa28a, 0x6e806c].forEach(c => {
-    T.foliage.forEach(t => foliageMats.push(cardMat(t, c)));
-    T.fern.forEach(t => fernMats.push(cardMat(t, c)));
-  });
-  const rayMat = new THREE.MeshBasicMaterial({
-    map: T.ray, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending,
-    depthWrite: false, side: THREE.DoubleSide
-  });
-  // Respiração suave dos raios de sol
-  gsap.to(rayMat, { opacity: 0.16, duration: 4.5, yoyo: true, repeat: -1, ease: 'sine.inOut' });
-
-  // ===========================================================================
-  // 7. CHUNK LOOPING (Object Pooling no eixo Z)
-  // ===========================================================================
-  // Cada chunk tem um número fixo de troncos/folhagens/samambaias/raios.
-  // Quando um chunk fica para trás da câmera, ele é reposicionado no horizonte
-  // e redistribuído com uma seed determinística (mesmo lugar = mesma floresta).
-  const PER_CHUNK = { trunks: 18, foliage: 12, ferns: 30, rays: 2 };
-
-  function mulberry32(a) {
-    return function () {
-      a |= 0; a = a + 0x6D2B79F5 | 0;
-      let t = Math.imul(a ^ a >>> 15, 1 | a);
-      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    // =========================================================================
+    // 2. PALETA & CONFIGURAÇÃO DO MOTOR MULTIPLANO 2D
+    // =========================================================================
+    const PALETTE = {
+      deep:      '#071314', // sombras profundas verde-petróleo/azul-escuro
+      shadow:    '#0a1c1f',
+      darkTeal:  '#112d32',
+      midTeal:   '#1c484c',
+      hazeTeal:  '#347272',
+      aquaMist:  '#6bbcad',
+      mistGlow:  '#a8e6cf', // névoa luminosa verde-água no centro
+      mistCore:  '#defae9',
+      leafDeep:  '#0b2022',
+      leafDark:  '#153a38',
+      leafMid:   '#2b6952',
+      leafSun:   '#5ca654',
+      lime:      '#8ac959', // luz verde-lima vibrante nas folhagens
+      limeHot:   '#c4ef78',
+      earthDark: '#162822',
+      earthWarm: '#56643a'
     };
-  }
 
-  function makeChunk() {
-    const group = new THREE.Group();
-    const c = { group, index: null, trunks: [], foliage: [], ferns: [], rays: [] };
-    for (let i = 0; i < PER_CHUNK.trunks; i++) {
-      const m = new THREE.Mesh(trunkGeo, barkMats[0]); c.trunks.push(m); group.add(m);
+    const CONFIG = {
+      layerCount: 8,         // pool de 8 arcos em profundidade escalonada
+      archVariants: 8,       // 8 pinturas únicas pré-renderizadas
+      archW: 1600,
+      archH: 1200,
+      vpX: 0.49,             // ponto de fuga horizontal
+      vpY: 0.56,             // ponto de fuga vertical (trilha iluminada)
+      minScale: 0.14,        // escala ao surgir no ponto de fuga
+      maxScale: 3.45,        // escala ao abrir para fora da tela
+      maxSpeed: 1.35,        // arcos por segundo
+      accel: 4.5,
+      friction: 3.1,
+      particleCount: 155
+    };
+
+    // =========================================================================
+    // 3. PRNG DETERMINÍSTICO & PINCÉIS ESTILO GOUACHE / ANIME
+    // =========================================================================
+    function mulberry32(seed) {
+      let a = seed | 0;
+      return () => {
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
     }
-    for (let i = 0; i < PER_CHUNK.foliage; i++) {
-      const m = new THREE.Mesh(foliageGeo, foliageMats[0]); c.foliage.push(m); group.add(m);
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+    function smoothstep(e0, e1, x) {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
     }
-    for (let i = 0; i < PER_CHUNK.ferns; i++) {
-      const m = new THREE.Mesh(fernGeo, fernMats[0]); c.ferns.push(m); group.add(m);
-    }
-    for (let i = 0; i < PER_CHUNK.rays; i++) {
-      const m = new THREE.Mesh(rayGeo, rayMat); m.renderOrder = 50; c.rays.push(m); group.add(m);
-    }
-    scene.add(group);
-    return c;
-  }
 
-  function inClearing(x, z) {
-    for (const wp of WAYPOINTS) {
-      if (!wp.clearRadius) continue;
-      if (Math.abs(z - wp.z) < wp.clearRadius && Math.abs(x) < (wp.clearWidth || 9)) return true;
-    }
-    return false;
-  }
-
-  // Encontra um ponto livre (longe da câmera e da trilha)
-  function freeSpot(rnd, z0, L, minX, maxX, margin) {
-    for (let t = 0; t < 8; t++) {
-      const z = z0 - rnd() * L;
-      const side = rnd() < 0.5 ? -1 : 1;
-      const x = side * (minX + Math.pow(rnd(), 0.9) * (maxX - minX));
-      if (Math.abs(x) < margin + 0.9) continue;                // corredor da câmera
-      if (Math.abs(x - pathX(z)) < margin + 0.9) continue;     // trilha
-      if (inClearing(x, z)) continue;
-      return { x, z };
-    }
-    return null;
-  }
-
-  function layoutChunk(c, index) {
-    c.index = index;
-    const L = CONFIG.chunkLength;
-    const z0 = -index * L;
-    const rnd = mulberry32(index * 9973 + 17);
-
-    // --- Troncos
-    c.trunks.forEach((m, i) => {
-      const hero = rnd() < 0.12;
-      const r = hero ? 0.75 + rnd() * 0.35 : 0.22 + Math.pow(rnd(), 1.6) * 0.55;
-      const spot = freeSpot(rnd, z0, L, 1.6, i < 12 ? 14 : 26, r);
-      if (!spot) { m.visible = false; return; }
-      m.visible = true;
-      const h = 30 + rnd() * 14;
-      m.position.set(spot.x, -0.05, spot.z);
-      m.scale.set(r, h, r);
-      m.rotation.set((rnd() - 0.5) * 0.04, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.05);
-      m.material = barkMats[Math.floor(rnd() * barkMats.length)];
-    });
-
-    // --- Folhagens / galhos (copas e galhos baixos)
-    c.foliage.forEach((m, i) => {
-      const low = i < 4;
-      const z = z0 - rnd() * L;
-      const side = rnd() < 0.5 ? -1 : 1;
-      const x = low ? side * (2.6 + rnd() * 8) : (rnd() - 0.5) * 30;
-      const y = low ? 2.2 + rnd() * 2.2 : 5.5 + rnd() * 7;
-      if (inClearing(x, z) && low) { m.visible = false; return; }
-      m.visible = true;
-      const w = low ? 3.5 + rnd() * 3 : 6 + rnd() * 7;
-      m.position.set(x, y, z);
-      m.scale.set(w * (rnd() < 0.5 ? -1 : 1), w, 1);
-      m.rotation.set(0, (rnd() - 0.5) * 0.6, (rnd() - 0.5) * 0.3);
-      m.material = foliageMats[Math.floor(rnd() * foliageMats.length)];
-      m.userData.swayBase = m.rotation.z;
-      m.userData.swaySeed = rnd() * 10;
-    });
-
-    // --- Samambaias / musgo alto
-    c.ferns.forEach((m) => {
-      const spot = freeSpot(rnd, z0, L, 0.6, 16, 0.2);
-      if (!spot) { m.visible = false; return; }
-      m.visible = true;
-      const w = 2.2 + rnd() * 3.5;
-      m.position.set(spot.x, -0.06, spot.z);
-      m.scale.set(w * (rnd() < 0.5 ? -1 : 1), w * (0.8 + rnd() * 0.5), 1);
-      m.rotation.set(0, (rnd() - 0.5) * 0.9, 0);
-      m.material = fernMats[Math.floor(rnd() * fernMats.length)];
-    });
-
-    // --- Raios de luz volumétrica entre as copas
-    c.rays.forEach((m) => {
-      const z = z0 - rnd() * L;
-      m.position.set((rnd() - 0.5) * 18, 11, z);
-      m.scale.set(2.5 + rnd() * 4, 30, 1);
-      m.rotation.set(0, (rnd() - 0.5) * 0.4, 0.28 + (rnd() - 0.5) * 0.1);
-    });
-  }
-
-  const chunks = Array.from({ length: CONFIG.chunkCount }, makeChunk);
-
-  function updateChunks(camZ) {
-    const L = CONFIG.chunkLength;
-    const first = Math.floor(-camZ / L) - 1;   // 1 chunk atrás da câmera
-    const wanted = new Set();
-    for (let i = 0; i < CONFIG.chunkCount; i++) wanted.add(first + i);
-    const free = [];
-    chunks.forEach(c => { if (wanted.has(c.index)) wanted.delete(c.index); else free.push(c); });
-    wanted.forEach(idx => layoutChunk(free.pop(), idx));
-  }
-
-  // ===========================================================================
-  // 8. VAGA-LUMES (bokeh dourado) + FAÍSCAS DA TRILHA
-  // ===========================================================================
-  const FIREFLY_RANGE = 90;
-  function makeFireflies() {
-    const FREE = 320, PATH = 220, N = FREE + PATH;
-    const base = new Float32Array(N * 3), seed = new Float32Array(N),
-          size = new Float32Array(N), type = new Float32Array(N);
-    const rnd = mulberry32(42);
-    for (let i = 0; i < N; i++) {
-      seed[i] = rnd();
-      if (i < FREE) {
-        base[i * 3] = (rnd() - 0.5) * 28;
-        base[i * 3 + 1] = 0.15 + Math.pow(rnd(), 1.7) * 7;
-        size[i] = rnd() < 0.06 ? 0.45 + rnd() * 0.4 : 0.08 + rnd() * 0.14; // alguns bokeh grandes
-        type[i] = 0;
-      } else {
-        const g = (rnd() + rnd() + rnd() - 1.5) * 0.7;               // concentra perto da trilha
-        base[i * 3] = g;
-        base[i * 3 + 1] = 0.03 + Math.pow(rnd(), 2) * 0.5;
-        size[i] = 0.03 + rnd() * 0.05;
-        type[i] = 1;
+    // Amostra uma curva de Bézier cúbica com N pontos suaves (sem quinas poligonais)
+    function sampleCubic(p0, p1, p2, p3, steps) {
+      const out = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const m = 1 - t;
+        out.push({
+          x: m*m*m*p0.x + 3*m*m*t*p1.x + 3*m*t*t*p2.x + t*t*t*p3.x,
+          y: m*m*m*p0.y + 3*m*m*t*p1.y + 3*m*t*t*p2.y + t*t*t*p3.y
+        });
       }
-      base[i * 3 + 2] = -rnd() * FIREFLY_RANGE;
+      return out;
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); // não usado
-    geo.setAttribute('aBase', new THREE.BufferAttribute(base, 3));
-    geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
-    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-    geo.setAttribute('aType', new THREE.BufferAttribute(type, 1));
 
-    const mat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      uniforms: {
-        uTime: { value: 0 },
-        uCamZ: { value: 0 },
-        uRange: { value: FIREFLY_RANGE },
-        uPixel: { value: renderer.getPixelRatio() * innerHeight / 900 },
-        uFog: { value: CONFIG.fogDensity },
-        uColor: { value: new THREE.Color(0xffd36b) }
-      },
-      vertexShader: `
-        uniform float uTime, uCamZ, uRange, uPixel, uFog;
-        attribute vec3 aBase;
-        attribute float aSeed, aSize, aType;
-        varying float vAlpha;
-        varying float vType;
-        ${PATH_GLSL}
-        void main() {
-          float z = uCamZ + 10.0 - mod(uCamZ + 10.0 - aBase.z, uRange);
-          vec3 p;
-          if (aType < 0.5) {
-            p = vec3(aBase.x, aBase.y, z);
-            p.x += sin(uTime * 0.31 + aSeed * 6.28) * 0.9 + sin(uTime * 0.83 + aSeed * 17.0) * 0.2;
-            p.y += sin(uTime * 0.47 + aSeed * 12.0) * 0.5;
-            p.z += cos(uTime * 0.27 + aSeed * 9.0) * 0.9;
-          } else {
-            p = vec3(pathX(z) + aBase.x, aBase.y, z);
-            p.y += sin(uTime * 1.3 + aSeed * 20.0) * 0.06;
-            p.x += sin(uTime * 0.6 + aSeed * 30.0) * 0.08;
+    // Mancha suave de gouache (base pictórica atrás das folhagens)
+    function paintGouacheCloud(ctx, x, y, rx, ry, color, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1, ry / rx);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+      g.addColorStop(0.0, color);
+      g.addColorStop(0.35, color);
+      g.addColorStop(1.0, 'rgba(7, 19, 20, 0)');
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Pincelada de folha orgânica
+    function paintLeafDab(ctx, x, y, len, wid, angle, color, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(-len, 0);
+      ctx.quadraticCurveTo(-len * 0.1, -wid, len, 0);
+      ctx.quadraticCurveTo(-len * 0.1, wid, -len, 0);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Tufo de folhagem pintado à mão (base gouache suave + pinceladas de folhas)
+    function paintLeafCluster(ctx, rnd, cx, cy, rx, ry, count, colors, minSize, maxSize, baseColor, alpha = 0.92) {
+      if (baseColor) {
+        paintGouacheCloud(ctx, cx, cy, rx * 0.85, ry * 0.85, baseColor, 0.62);
+      }
+      for (let i = 0; i < count; i++) {
+        const ang = rnd() * Math.PI * 2;
+        const rad = Math.pow(rnd(), 0.62);
+        const px = cx + Math.cos(ang) * rx * rad;
+        const py = cy + Math.sin(ang) * ry * rad;
+        const len = lerp(minSize, maxSize, rnd());
+        const wid = len * lerp(0.45, 0.78, rnd());
+        const rot = rnd() * Math.PI;
+        const col = colors[Math.floor(rnd() * colors.length)];
+        paintLeafDab(ctx, px, py, len, wid, rot, col, alpha * lerp(0.7, 1.0, rnd()));
+      }
+    }
+
+    // Tronco / galho curvo suave com textura de casca e luz de recorte
+    function paintSmoothBranch(ctx, pts, wStart, wEnd, fillColor, rimColor, rimSide) {
+      if (pts.length < 2) return;
+      const left = [], right = [];
+      for (let i = 0; i < pts.length; i++) {
+        const t = i / (pts.length - 1);
+        const p = pts[i];
+        const prev = pts[Math.max(0, i - 1)];
+        const next = pts[Math.min(pts.length - 1, i + 1)];
+        const dx = next.x - prev.x;
+        const dy = next.y - prev.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const w = lerp(wStart, wEnd, Math.pow(t, 0.8)) * 0.5;
+        left.push({ x: p.x + nx * w, y: p.y + ny * w });
+        right.push({ x: p.x - nx * w, y: p.y - ny * w });
+      }
+      ctx.beginPath();
+      ctx.moveTo(left[0].x, left[0].y);
+      for (let i = 1; i < left.length; i++) ctx.lineTo(left[i].x, left[i].y);
+      for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
+      ctx.closePath();
+      ctx.fillStyle = fillColor;
+      ctx.fill();
+
+      if (rimColor) {
+        const edge = rimSide > 0 ? right : left;
+        ctx.save();
+        ctx.strokeStyle = rimColor;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(2, wStart * 0.065);
+        ctx.globalAlpha = 0.38;
+        ctx.beginPath();
+        ctx.moveTo(edge[0].x, edge[0].y);
+        for (let i = 1; i < edge.length; i++) ctx.lineTo(edge[i].x, edge[i].y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Fronda de samambaia suave
+    function paintFern(ctx, rnd, x, y, len, angle, bend, color, highlight) {
+      const steps = 11;
+      let cx = x, cy = y, a = angle;
+      const seg = len / steps;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      for (let i = 0; i < steps; i++) {
+        const nx = cx + Math.cos(a) * seg;
+        const ny = cy + Math.sin(a) * seg;
+        ctx.lineTo(nx, ny);
+        const leafLen = (1 - i / steps) * seg * 1.9 + 2.5;
+        const c = (highlight && i > 2 && rnd() < 0.52) ? highlight : color;
+        paintLeafDab(ctx, nx + Math.cos(a + 1.15) * leafLen * 0.45, ny + Math.sin(a + 1.15) * leafLen * 0.45, leafLen * 0.52, leafLen * 0.24, a + 1.15, c, 0.88);
+        paintLeafDab(ctx, nx + Math.cos(a - 1.15) * leafLen * 0.45, ny + Math.sin(a - 1.15) * leafLen * 0.45, leafLen * 0.52, leafLen * 0.24, a - 1.15, c, 0.88);
+        cx = nx; cy = ny; a += bend;
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 4. PINTURA DO FUNDO DISTANTE (NÉVOA VERDE-ÁGUA + ÁRVORES + CHÃO CONTÍNUO)
+    // =========================================================================
+    function createBackdropCanvas() {
+      const W = 1440, H = 1080;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      const rnd = mulberry32(90125);
+
+      const vx = W * CONFIG.vpX;
+      const vy = H * CONFIG.vpY;
+
+      // Gradiente atmosférico principal (#a8e6cf luminoso no centro -> #071314 nas bordas)
+      const bgGrad = ctx.createRadialGradient(vx, vy * 0.94, 15, vx, vy, W * 0.70);
+      bgGrad.addColorStop(0.00, PALETTE.mistCore);
+      bgGrad.addColorStop(0.14, PALETTE.mistGlow);
+      bgGrad.addColorStop(0.32, '#5db7a6');
+      bgGrad.addColorStop(0.54, '#245b5c');
+      bgGrad.addColorStop(0.78, '#0f2a2f');
+      bgGrad.addColorStop(1.00, PALETTE.deep);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Luz filtrando pelas frestas altas das copas
+      const skyGlow = ctx.createRadialGradient(vx - W * 0.04, H * 0.22, 12, vx, H * 0.28, W * 0.36);
+      skyGlow.addColorStop(0.0, 'rgba(218, 252, 232, 0.72)');
+      skyGlow.addColorStop(0.42, 'rgba(150, 224, 198, 0.32)');
+      skyGlow.addColorStop(1.0, 'rgba(150, 224, 198, 0)');
+      ctx.fillStyle = skyGlow;
+      ctx.fillRect(0, 0, W, H);
+
+      // Silhuetas de árvores distantes na névoa (3 profundidades)
+      const bands = [
+        { count: 18, color: 'rgba(116, 194, 178, 0.42)', minW: 5,  maxW: 13, baseY: vy + 55 },
+        { count: 14, color: 'rgba(64, 140, 132, 0.56)',  minW: 10, maxW: 22, baseY: vy + 78 },
+        { count: 10, color: 'rgba(30, 82, 82, 0.68)',    minW: 16, maxW: 34, baseY: vy + 105 }
+      ];
+
+      bands.forEach((b, bi) => {
+        for (let i = 0; i < b.count; i++) {
+          const tx = lerp(W * 0.14, W * 0.86, i / (b.count - 1)) + (rnd() - 0.5) * 35;
+          if (Math.abs(tx - vx) < 28 - bi * 5) continue;
+          const tw = lerp(b.minW, b.maxW, rnd());
+          const lean = (rnd() - 0.5) * 52;
+          const pts = sampleCubic(
+            { x: tx, y: b.baseY },
+            { x: tx + lean * 0.35, y: lerp(b.baseY, -30, 0.33) },
+            { x: tx + lean * 0.75, y: lerp(b.baseY, -30, 0.66) },
+            { x: tx + lean, y: -30 },
+            14
+          );
+          paintSmoothBranch(ctx, pts, tw, tw * 0.42, b.color, null, 0);
+
+          for (let g = 0; g < 2; g++) {
+            const sp = pts[8 + Math.floor(rnd() * 4)];
+            const dir = (tx < vx ? 1 : -1) * lerp(0.5, 1.3, rnd());
+            const bPts = sampleCubic(
+              sp,
+              { x: sp.x + dir * 35, y: sp.y - 28 },
+              { x: sp.x + dir * 70, y: sp.y - 62 },
+              { x: sp.x + dir * 105, y: sp.y - 95 },
+              8
+            );
+            paintSmoothBranch(ctx, bPts, tw * 0.32, 1.5, b.color, null, 0);
           }
-          vec4 mv = modelViewMatrix * vec4(p, 1.0);
-          gl_Position = projectionMatrix * mv;
-          float d = -mv.z;
-          gl_PointSize = aSize * uPixel * 900.0 / max(d, 0.6);
-          float flick = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(uTime * (0.9 + aSeed * 2.2) + aSeed * 40.0), 2.0);
-          float fog = exp(-pow(uFog * d * 0.75, 2.0));
-          vAlpha = flick * fog * smoothstep(0.4, 2.0, d);
-          vType = aType;
         }
-      `,
-      fragmentShader: `
-        uniform vec3 uColor;
-        varying float vAlpha;
-        varying float vType;
-        void main() {
-          float d = length(gl_PointCoord - 0.5) * 2.0;
-          if (d > 1.0) discard;
-          float core = smoothstep(0.45, 0.0, d);
-          float halo = exp(-d * d * 5.0) * 0.55;
-          float a = (core + halo) * vAlpha;
-          vec3 c = mix(uColor, vec3(0.85, 1.0, 0.65), vType * 0.5);
-          gl_FragColor = vec4(c * (0.7 + core * 0.9), a);
-        }
-      `
-    });
-    const pts = new THREE.Points(geo, mat);
-    pts.frustumCulled = false;
-    pts.renderOrder = 100;
-    scene.add(pts);
-    return mat;
-  }
-  const fireflyMat = makeFireflies();
-
-  // ===========================================================================
-  // 9. OBJETOS DOS WAYPOINTS (PNGs futuros)
-  // ===========================================================================
-  const animatedMeshes = [], interactiveMeshes = [];
-  WAYPOINTS.forEach(wp => {
-    wp._inside = false;
-    (wp.objects || []).forEach(obj => {
-      loader.load(obj.src, (t) => {
-        const mesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(obj.width, obj.height),
-          new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide })
-        );
-        const baseY = (obj.y || 0) + obj.height / 2;
-        mesh.position.set(obj.x || 0, baseY, wp.z + (obj.z || 0));
-        mesh.userData = { ...obj, baseY, waypoint: wp.id };
-        scene.add(mesh);
-        if (obj.anim && obj.anim !== 'none') animatedMeshes.push(mesh);
-        if (obj.interactive) interactiveMeshes.push(mesh);
+        const haze = ctx.createRadialGradient(vx, vy, 10, vx, vy, W * 0.48);
+        haze.addColorStop(0, 'rgba(168, 230, 207, 0.34)');
+        haze.addColorStop(0.55, 'rgba(92, 178, 162, 0.14)');
+        haze.addColorStop(1, 'rgba(18, 52, 56, 0)');
+        ctx.fillStyle = haze;
+        ctx.fillRect(0, 0, W, H);
       });
-    });
-  });
 
-  function updateWaypoints(camZ) {
-    WAYPOINTS.forEach(wp => {
-      const inside = Math.abs(camZ - wp.z) < (wp.triggerRadius || 10);
-      if (inside && !wp._inside && wp.onEnter) wp.onEnter(wp);
-      if (!inside && wp._inside && wp.onLeave) wp.onLeave(wp);
-      wp._inside = inside;
-    });
-  }
+      // Chão contínuo da floresta (sem cortes horizontais!)
+      const floorGrad = ctx.createLinearGradient(0, vy - 10, 0, H);
+      floorGrad.addColorStop(0.00, 'rgba(130, 212, 186, 0)');
+      floorGrad.addColorStop(0.08, 'rgba(90, 168, 146, 0.65)');
+      floorGrad.addColorStop(0.26, '#1c443d');
+      floorGrad.addColorStop(0.58, '#0f2928');
+      floorGrad.addColorStop(1.00, PALETTE.deep);
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, vy - 10, W, H - (vy - 10));
 
-  // ===========================================================================
-  // 10. MOVIMENTO — apenas eixo Z, com inércia e head bobbing
-  // ===========================================================================
-  const keys = { fwd: false, back: false };
-  let camZ = CONFIG.startZ, velocity = 0, stridePhase = 0, bobAmp = 0;
-  // Debug: ?z=-120 inicia já dentro da trilha
-  const zParam = parseFloat(new URLSearchParams(location.search).get('z'));
-  if (!isNaN(zParam)) camZ = Math.min(CONFIG.startZ, zParam);
-  const FWD_KEYS = ['w', 'W', 'ArrowUp'], BACK_KEYS = ['s', 'S', 'ArrowDown'];
-  const modal = document.getElementById('inspect-modal');
-  const isModalOpen = () => modal.classList.contains('active');
+      // Trilha central orgânica suave (feathered radial, sem bordas geométricas)
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5;
+        const ty = lerp(vy + 20, H * 0.96, Math.pow(t, 1.25));
+        const rx = lerp(42, W * 0.24, t);
+        const ry = lerp(18, H * 0.14, t);
+        const a = lerp(0.55, 0.22, t);
+        paintGouacheCloud(ctx, vx + Math.sin(t * 4) * 18, ty, rx, ry, t < 0.4 ? PALETTE.mistGlow : PALETTE.leafSun, a);
+      }
 
-  addEventListener('keydown', e => {
-    if (FWD_KEYS.includes(e.key)) keys.fwd = true;
-    if (BACK_KEYS.includes(e.key)) keys.back = true;
-    if (e.key === 'Escape') closeModal();
-  });
-  addEventListener('keyup', e => {
-    if (FWD_KEYS.includes(e.key)) keys.fwd = false;
-    if (BACK_KEYS.includes(e.key)) keys.back = false;
-  });
-  addEventListener('blur', () => { keys.fwd = keys.back = false; });
-
-  const MAX_IMPULSE = CONFIG.maxSpeed * 1.8;
-  function impulse(v) { velocity = Math.max(-MAX_IMPULSE, Math.min(MAX_IMPULSE, velocity + v)); }
-
-  // Scroll: rolar para baixo/frente = avançar
-  addEventListener('wheel', e => {
-    if (isModalOpen()) return;
-    const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
-    impulse(-d * 0.012);
-  }, { passive: true });
-
-  // Touch: arrastar o dedo para cima = avançar
-  let lastTouchY = null;
-  addEventListener('touchstart', e => { lastTouchY = e.touches[0].clientY; }, { passive: true });
-  addEventListener('touchmove', e => {
-    if (isModalOpen() || lastTouchY === null) return;
-    const y = e.touches[0].clientY;
-    impulse(-(lastTouchY - y) * 0.06);
-    lastTouchY = y;
-  }, { passive: true });
-  addEventListener('touchend', () => { lastTouchY = null; });
-
-  function updateMovement(dt) {
-    const input = isModalOpen() ? 0 : (keys.fwd ? 1 : 0) - (keys.back ? 1 : 0);
-    if (input !== 0) {
-      velocity += (-input * CONFIG.maxSpeed - velocity) * (1 - Math.exp(-dt * 3.2)); // acelera
-    } else {
-      velocity *= Math.exp(-dt * 2.2);                                              // inércia
-      if (Math.abs(velocity) < 0.003) velocity = 0;
+      return canvas;
     }
-    camZ += velocity * dt;
-    if (camZ > CONFIG.startZ) { camZ = CONFIG.startZ; velocity = Math.min(velocity, 0); }
-    if (CONFIG.endZ !== null && camZ < CONFIG.endZ) { camZ = CONFIG.endZ; velocity = Math.max(velocity, 0); }
 
-    // Head bobbing sutil, só enquanto anda
-    const speed = Math.abs(velocity);
-    stridePhase += speed * dt * 2.3;
-    const targetAmp = Math.min(speed / CONFIG.maxSpeed, 1) * 0.055;
-    bobAmp += (targetAmp - bobAmp) * (1 - Math.exp(-dt * 6));
-    camera.position.set(0, CONFIG.eyeHeight + Math.sin(stridePhase * 2) * bobAmp, camZ);
-    camera.rotation.set(Math.sin(stridePhase * 2 + 0.6) * bobAmp * 0.04, 0, Math.sin(stridePhase) * bobAmp * 0.06);
-  }
+    // =========================================================================
+    // 5. PINTURA DOS ARCOS MULTIPLANO (TÚNEL NATURAL EM ARCO + BARRANCAS SUAVES)
+    // =========================================================================
+    function createArchCanvas(variantIndex) {
+      const W = CONFIG.archW;
+      const H = CONFIG.archH;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      const rnd = mulberry32(2026 + variantIndex * 7919);
 
-  // ===========================================================================
-  // 11. CLIQUE EM OBJETOS INTERATIVOS
-  // ===========================================================================
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
-  function pick(cx, cy) {
-    if (!interactiveMeshes.length) return null;
-    pointer.set((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1);
-    raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(interactiveMeshes);
-    return hits.length ? hits[0].object : null;
-  }
-  addEventListener('click', e => {
-    if (isModalOpen()) { if (e.target === modal) closeModal(); return; }
-    const hit = pick(e.clientX, e.clientY);
-    if (!hit) return;
-    const d = hit.userData;
-    document.getElementById('modal-img').src = d.src;
-    document.getElementById('modal-title').innerText = d.title || '';
-    document.getElementById('modal-desc').innerText = d.desc || '';
-    modal.classList.add('active');
-  });
-  addEventListener('mousemove', e => {
-    if (!isModalOpen()) document.body.style.cursor = pick(e.clientX, e.clientY) ? 'pointer' : 'default';
-  });
-  function closeModal() { modal.classList.remove('active'); }
+      const vx = W * CONFIG.vpX;
+      const vy = H * CONFIG.vpY;
 
-  // ===========================================================================
-  // 12. LOOP PRINCIPAL
-  // ===========================================================================
-  const clock = new THREE.Clock();
-  function animate() {
-    requestAnimationFrame(animate);
-    const dt = Math.min(clock.getDelta(), 0.05);
-    const t = clock.elapsedTime;
+      const holeShiftX = (rnd() - 0.5) * W * 0.045;
+      const holeRx = W * lerp(0.26, 0.31, rnd());
+      const holeRy = H * lerp(0.32, 0.37, rnd());
+      const cx = vx + holeShiftX;
+      const cy = vy - H * 0.04;
 
-    updateMovement(dt);
-    updateChunks(camZ);
-    updateWaypoints(camZ);
+      // --- A) PAREDE EXTERNA DE TRONCOS E SOMBRAS NAS LATERAIS (sem frestas retangulares) ---
+      [-1, 1].forEach((side) => {
+        const count = 3;
+        for (let i = 0; i < count; i++) {
+          const bx = cx + side * (holeRx * lerp(1.08, 1.72, i / 2.2 + rnd() * 0.15));
+          const lean = -side * lerp(20, 85, rnd());
+          const tw = lerp(70, 130, rnd());
+          const pts = sampleCubic(
+            { x: bx, y: H + 80 },
+            { x: bx + lean * 0.25, y: H * 0.65 },
+            { x: bx + lean * 0.72, y: H * 0.25 },
+            { x: bx + lean, y: -80 },
+            16
+          );
+          paintSmoothBranch(ctx, pts, tw, tw * 0.58, PALETTE.shadow, '#1d4d4f', -side);
+        }
+      });
 
-    // chão acompanha a câmera (textura é calculada em coordenadas de mundo)
-    ground.position.set(0, 0, camZ - 100);
-    groundMat.uniforms.uTime.value = t;
-    fireflyMat.uniforms.uTime.value = t;
-    fireflyMat.uniforms.uCamZ.value = camZ;
+      // --- B) TRONCOS PRINCIPAIS EM ARCO CATEDRAL (ESQUERDA E DIREITA) ---
+      const mainTrunks = [-1, 1].map((side) => {
+        const baseX = cx + side * (holeRx * lerp(1.06, 1.22, rnd()));
+        const mid1X = cx + side * (holeRx * lerp(0.96, 1.10, rnd()));
+        const mid2X = cx + side * (holeRx * lerp(0.84, 0.98, rnd()));
+        const topX  = cx + side * (holeRx * lerp(0.44, 0.66, rnd()));
+        const tw = lerp(110, 155, rnd());
 
-    // vento leve nas folhagens próximas
-    chunks.forEach(c => c.foliage.forEach(m => {
-      if (m.visible) m.rotation.z = m.userData.swayBase + Math.sin(t * 0.7 + m.userData.swaySeed) * 0.025;
-    }));
+        const pts = sampleCubic(
+          { x: baseX, y: H * 1.02 },
+          { x: mid1X, y: H * 0.68 },
+          { x: mid2X, y: H * 0.30 },
+          { x: topX,  y: -70 },
+          22
+        );
+        // Raiz / base orgânica se fundindo à barranca
+        const rootPts = sampleCubic(
+          { x: baseX + side * 120, y: H + 80 },
+          { x: baseX + side * 55,  y: H * 0.92 },
+          pts[2],
+          pts[5],
+          10
+        );
+        paintSmoothBranch(ctx, rootPts, tw * 1.75, tw * 0.98, PALETTE.deep, '#1d4c4c', -side);
+        paintSmoothBranch(ctx, pts, tw * 1.18, tw * 0.44, PALETTE.deep, '#2b6661', -side);
+        return { side, pts, tw };
+      });
 
-    // animações dos objetos dos waypoints
-    animatedMeshes.forEach((m, i) => {
-      const a = m.userData.anim;
-      if (a === 'float') m.position.y = m.userData.baseY + Math.sin(t * 1.8 + i) * 0.15;
-      else if (a === 'sway') m.rotation.z = Math.sin(t * 1.4 + i) * 0.04;
-      else if (a === 'pulse') { const s = 1 + Math.sin(t * 2.5 + i) * 0.04; m.scale.set(s, s, 1); }
-      else if (a === 'flicker') m.material.opacity = 0.75 + Math.random() * 0.25;
+      // --- C) GALHOS ARQUEADOS PARA CIMA (ABÓBADA NATURAL, SEM BARRAS HORIZONTAIS) ---
+      mainTrunks.forEach(({ side, pts, tw }) => {
+        const branchCount = 4;
+        for (let b = 0; b < branchCount; b++) {
+          const idx = 11 + Math.floor(rnd() * 9); // nasce alto no tronco
+          const origin = pts[Math.min(pts.length - 1, idx)];
+          const reach = lerp(holeRx * 0.55, holeRx * 1.05, rnd());
+          const lift = lerp(110, 230, rnd());
+          const bPts = sampleCubic(
+            origin,
+            { x: origin.x - side * reach * 0.38, y: origin.y - lift * 0.45 },
+            { x: origin.x - side * reach * 0.78, y: origin.y - lift * 0.92 },
+            { x: origin.x - side * reach,        y: origin.y - lift * 0.85 },
+            14
+          );
+          paintSmoothBranch(ctx, bPts, tw * lerp(0.22, 0.34, rnd()), 4, PALETTE.deep, '#39735d', 1);
+
+          // Ramo secundário delicado
+          const mid = bPts[7];
+          const subPts = sampleCubic(
+            mid,
+            { x: mid.x - side * 45, y: mid.y - 35 },
+            { x: mid.x - side * 85, y: mid.y - 75 },
+            { x: mid.x - side * 120, y: mid.y - 115 },
+            8
+          );
+          paintSmoothBranch(ctx, subPts, 9, 2, PALETTE.deep, null, 0);
+        }
+      });
+
+      // --- D) COPA DE FOLHAGENS NO TOPO (MASSAS GOUACHE + PINCELADAS DE FOLHAS) ---
+      // 1. Sombra profunda formando a moldura superior e cantos
+      for (let i = 0; i < 26; i++) {
+        const ang = lerp(-Math.PI * 1.08, 0.08, i / 25);
+        const dist = lerp(0.96, 1.38, rnd());
+        const fx = cx + Math.cos(ang) * holeRx * dist;
+        const fy = cy + Math.sin(ang) * holeRy * dist - H * 0.07;
+        paintLeafCluster(ctx, rnd, fx, fy, 130, 82, 28, [PALETTE.deep, PALETTE.shadow, PALETTE.darkTeal], 14, 30, PALETTE.deep, 0.95);
+      }
+
+      // 2. Meio-tom verde-petróleo/esmeralda na borda do arco
+      for (let i = 0; i < 20; i++) {
+        const ang = lerp(-Math.PI * 0.96, -0.04, i / 19);
+        const fx = cx + Math.cos(ang) * holeRx * lerp(0.84, 1.05, rnd());
+        const fy = cy + Math.sin(ang) * holeRy * lerp(0.82, 1.02, rnd()) - H * 0.03;
+        paintLeafCluster(ctx, rnd, fx, fy, 88, 56, 22, [PALETTE.leafDeep, PALETTE.leafDark, PALETTE.leafMid], 10, 22, PALETTE.leafDeep, 0.90);
+      }
+
+      // 3. Luz verde-lima vibrante (#8ac959 / #c4ef78) nas folhas tocadas pelo sol
+      for (let i = 0; i < 11; i++) {
+        const ang = lerp(-Math.PI * 0.82, -Math.PI * 0.16, rnd());
+        const fx = cx + Math.cos(ang) * holeRx * lerp(0.76, 0.94, rnd());
+        const fy = cy + Math.sin(ang) * holeRy * lerp(0.74, 0.92, rnd()) - H * 0.02;
+        paintGouacheCloud(ctx, fx, fy, 46, 30, PALETTE.lime, 0.22);
+        paintLeafCluster(ctx, rnd, fx, fy, 56, 34, 18, [PALETTE.leafSun, PALETTE.lime, PALETTE.limeHot], 6, 15, null, 0.92);
+      }
+
+      // --- E) BARRANCAS INCLINADAS & ARBUSTOS (SEM BORDA RETANGULAR EMBAIXO!) ---
+      [-1, 1].forEach((side) => {
+        const topY = H * lerp(0.55, 0.62, rnd());
+        const innerX = cx + side * holeRx * lerp(0.30, 0.42, rnd());
+        const innerY = H * lerp(0.84, 0.90, rnd());
+
+        // Massas gouache suaves formando a encosta (sem linha reta no fundo!)
+        for (let i = 0; i < 12; i++) {
+          const t = i / 11;
+          const bx = lerp(cx + side * holeRx * 1.48, innerX + side * 24, t);
+          const by = lerp(topY + 30, innerY + 25, Math.pow(t, 0.88)) + (rnd() - 0.5) * 32;
+          paintGouacheCloud(ctx, bx, by + 35, 130, 85, PALETTE.deep, 0.78);
+          paintLeafCluster(ctx, rnd, bx, by, 78, 50, 22, [PALETTE.deep, PALETTE.shadow, PALETTE.leafDark, PALETTE.leafMid], 10, 22, PALETTE.shadow, 0.94);
+        }
+
+        // Samambaias inclinadas para a trilha
+        for (let f = 0; f < 5; f++) {
+          const t = lerp(0.28, 0.95, rnd());
+          const fx = lerp(cx + side * holeRx * 1.15, innerX + side * 28, t);
+          const fy = lerp(topY + 42, innerY + 28, t);
+          const baseAng = side < 0 ? lerp(-0.85, -0.15, rnd()) : lerp(-Math.PI + 0.15, -Math.PI + 0.85, rnd());
+          paintFern(ctx, rnd, fx, fy, lerp(58, 108, rnd()), baseAng, -side * 0.055, PALETTE.leafDark, PALETTE.lime);
+        }
+
+        // Luz verde-lima vibrante tocando o topo dos arbustos nas margens da trilha
+        for (let i = 0; i < 8; i++) {
+          const t = lerp(0.32, 0.94, rnd());
+          const lx = lerp(cx + side * holeRx * 0.98, innerX + side * 20, t);
+          const ly = lerp(topY + 12, innerY - 10, Math.pow(t, 0.9)) + (rnd() - 0.5) * 16;
+          paintGouacheCloud(ctx, lx, ly, 42, 24, PALETTE.lime, 0.24);
+          paintLeafCluster(ctx, rnd, lx, ly, 46, 26, 16, [PALETTE.leafSun, PALETTE.lime, PALETTE.limeHot], 6, 14, null, 0.92);
+        }
+      });
+
+      // --- F) DETALHES ORGÂNICOS NA TRILHA (MANCHAS DE SOL SUAVES + RAIZ, ZERO FILLRECT!) ---
+      for (let i = 0; i < 4; i++) {
+        const px = cx + (rnd() - 0.5) * holeRx * 0.78;
+        const py = lerp(H * 0.84, H * 0.94, rnd());
+        const prx = lerp(42, 95, rnd());
+        const pry = lerp(10, 20, rnd());
+        paintGouacheCloud(ctx, px, py, prx, pry, PALETTE.limeHot, 0.34);
+        paintLeafCluster(ctx, rnd, px, py, prx * 0.52, pry * 0.65, 8, [PALETTE.lime, PALETTE.limeHot, PALETTE.leafSun], 4, 10, null, 0.82);
+      }
+
+      if (variantIndex % 2 === 0) {
+        const yRoot = lerp(H * 0.85, H * 0.92, rnd());
+        const rPts = sampleCubic(
+          { x: cx - holeRx * 0.62, y: yRoot + 20 },
+          { x: cx - holeRx * 0.18, y: yRoot + 4 },
+          { x: cx + holeRx * 0.24, y: yRoot - 8 },
+          { x: cx + holeRx * 0.62, y: yRoot + 8 },
+          12
+        );
+        paintSmoothBranch(ctx, rPts, 18, 10, PALETTE.shadow, '#7ea862', -1);
+      }
+
+      // Máscara suave na borda inferior (UM único fillRect com gradiente contínuo)
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-in';
+      const maskGrad = ctx.createLinearGradient(0, 0, 0, H);
+      maskGrad.addColorStop(0.00, 'rgba(0,0,0,1)');
+      maskGrad.addColorStop(0.86, 'rgba(0,0,0,1)');
+      maskGrad.addColorStop(1.00, 'rgba(0,0,0,0)');
+      ctx.fillStyle = maskGrad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+
+      return canvas;
+    }
+
+    // =========================================================================
+    // 6. INICIALIZAÇÃO DO CANVAS PRINCIPAL E CACHE DAS CAMADAS PINTADAS
+    // =========================================================================
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d', { alpha: false });
+
+    let viewW = 0, viewH = 0, dpr = 1;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      canvas.width = Math.round(viewW * dpr);
+      canvas.height = Math.round(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const backdropCanvas = createBackdropCanvas();
+    const archCanvases = [];
+    for (let i = 0; i < CONFIG.archVariants; i++) {
+      archCanvases.push(createArchCanvas(i));
+    }
+
+    // =========================================================================
+    // 7. CARREGAMENTO DE SPRITES FUTUROS (SCENE_SPRITES)
+    // =========================================================================
+    const loadedSprites = SCENE_SPRITES.map((spec, idx) => {
+      const anims = Array.isArray(spec.animation) ? spec.animation : [spec.animation || 'none'];
+      const entry = {
+        ...spec,
+        anims,
+        clickable: anims.includes('click'),
+        img: null,
+        ready: false,
+        seed: idx * 3.7 + 1.1,
+        screenRect: null
+      };
+      const img = new Image();
+      img.onload = () => { entry.img = img; entry.ready = true; };
+      img.onerror = () => console.warn('Sprite não encontrado:', spec.src);
+      img.src = spec.src;
+      return entry;
     });
 
-    renderer.render(scene, camera);
-  }
-  updateChunks(camZ);
-  animate();
+    // =========================================================================
+    // 8. PARTÍCULAS DE PÓLEN / VAGA-LUMES DOURADOS (DELICADOS COMO NA REFERÊNCIA)
+    // =========================================================================
+    const pRnd = mulberry32(4242);
+    const particles = [];
+    for (let i = 0; i < CONFIG.particleCount; i++) {
+      particles.push({
+        z: pRnd() * CONFIG.layerCount,
+        angle: pRnd() * Math.PI * 2,
+        radius: 0.05 + Math.pow(pRnd(), 0.72) * 0.44,
+        size: 0.8 + Math.pow(pRnd(), 2.8) * 1.9, // pontinhos delicados e nítidos
+        phase: pRnd() * Math.PI * 2,
+        speed: 0.7 + pRnd() * 1.5,
+        warm: pRnd() < 0.78
+      });
+    }
 
-  addEventListener('resize', () => {
-    camera.aspect = innerWidth / innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight);
-    fireflyMat.uniforms.uPixel.value = renderer.getPixelRatio() * innerHeight / 900;
-  });
+    // =========================================================================
+    // 9. CONTROLES DE CAMINHADA (APENAS FRENTE E TRÁS, TRAVADO EM distance = 0)
+    // =========================================================================
+    const keys = { forward: false, backward: false };
+    let distance = 0;
+    let velocity = 0;
+    let stridePhase = 0;
+    let bobAmp = 0;
+
+    const dParam = parseFloat(new URLSearchParams(location.search).get('d'));
+    if (!Number.isNaN(dParam) && dParam >= 0) distance = dParam;
+
+    const modal = document.getElementById('inspect-modal');
+    const isModalOpen = () => modal.classList.contains('active');
+
+    function closeModal() { modal.classList.remove('active'); }
+    document.getElementById('modal-close').addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.forward = true;
+      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.backward = true;
+      if (e.key === 'Escape') closeModal();
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.forward = false;
+      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.backward = false;
+    });
+    window.addEventListener('blur', () => { keys.forward = false; keys.backward = false; });
+
+    function addImpulse(dv) {
+      velocity = clamp(velocity + dv, -CONFIG.maxSpeed * 1.6, CONFIG.maxSpeed * 1.6);
+    }
+
+    // Scroll do mouse: rolar para frente/baixo = avançar na trilha
+    window.addEventListener('wheel', (e) => {
+      if (isModalOpen()) return;
+      const delta = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+      addImpulse(delta * 0.0038);
+    }, { passive: true });
+
+    // Mobile touch: arrastar o dedo para cima = avançar; para baixo = recuar
+    let lastTouchY = null;
+    window.addEventListener('touchstart', (e) => {
+      lastTouchY = e.touches[0].clientY;
+    }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+      if (isModalOpen() || lastTouchY === null) return;
+      const y = e.touches[0].clientY;
+      const dy = lastTouchY - y;
+      lastTouchY = y;
+      addImpulse(dy * 0.018);
+    }, { passive: true });
+    window.addEventListener('touchend', () => { lastTouchY = null; });
+
+    function hitSprite(mx, my) {
+      let best = null;
+      for (const s of loadedSprites) {
+        if (!s.clickable || !s.screenRect) continue;
+        const r = s.screenRect;
+        if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
+          if (!best || r.z < best.screenRect.z) best = s;
+        }
+      }
+      return best;
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (isModalOpen()) return;
+      canvas.style.cursor = hitSprite(e.clientX, e.clientY) ? 'pointer' : 'default';
+    });
+
+    canvas.addEventListener('click', (e) => {
+      if (isModalOpen()) return;
+      const hit = hitSprite(e.clientX, e.clientY);
+      if (!hit) return;
+      document.getElementById('modal-img').src = hit.src;
+      document.getElementById('modal-title').textContent = hit.title || '';
+      document.getElementById('modal-desc').textContent = hit.desc || '';
+      modal.classList.add('active');
+    });
+
+    // =========================================================================
+    // 10. PROJEÇÃO MULTIPLANO & RENDERIZAÇÃO A 60 FPS
+    // =========================================================================
+    function scaleAtDepth(z) {
+      const u = z / CONFIG.layerCount;
+      return CONFIG.minScale * Math.pow(CONFIG.maxScale / CONFIG.minScale, 1 - u);
+    }
+
+    function drawLightRays(vpX, vpY, time, baseScale) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const rays = [
+        { ox: -120, w: 145, ang: 0.25, a: 0.10, spd: 0.42 },
+        { ox: -10,  w: 185, ang: 0.16, a: 0.13, spd: 0.33 },
+        { ox: 95,   w: 125, ang: 0.08, a: 0.08, spd: 0.52 }
+      ];
+      for (let i = 0; i < rays.length; i++) {
+        const r = rays[i];
+        const pulse = 0.72 + 0.28 * Math.sin(time * r.spd + i * 2.1);
+        ctx.save();
+        ctx.translate(vpX + r.ox * baseScale, vpY - viewH * 0.52);
+        ctx.rotate(r.ang + Math.sin(time * 0.2 + i) * 0.015);
+        const h = viewH * 1.25;
+        const w = r.w * baseScale;
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0.0, `rgba(218, 252, 226, ${r.a * pulse})`);
+        g.addColorStop(0.45, `rgba(168, 230, 207, ${r.a * 0.72 * pulse})`);
+        g.addColorStop(1.0, 'rgba(168, 230, 207, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.35, 0);
+        ctx.lineTo(w * 0.35, 0);
+        ctx.lineTo(w * 0.85, h);
+        ctx.lineTo(-w * 0.85, h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function drawMistVeil(vpX, vpY, strength) {
+      const r = Math.max(viewW, viewH) * 0.66;
+      const g = ctx.createRadialGradient(vpX, vpY, 6, vpX, vpY, r);
+      g.addColorStop(0.0, `rgba(168, 230, 207, ${strength})`);
+      g.addColorStop(0.40, `rgba(88, 174, 158, ${strength * 0.62})`);
+      g.addColorStop(0.80, `rgba(20, 58, 62, ${strength * 0.22})`);
+      g.addColorStop(1.0, 'rgba(7, 19, 20, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
+
+    function drawParticlesInBand(zNear, zFar, vpX, vpY, baseScale, time) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const pz = ((p.z - distance) % CONFIG.layerCount + CONFIG.layerCount) % CONFIG.layerCount;
+        if (pz < zNear || pz >= zFar) continue;
+
+        const sc = scaleAtDepth(pz);
+        const fadeIn = smoothstep(CONFIG.layerCount, CONFIG.layerCount - 1.4, pz);
+        const fadeOut = smoothstep(0.12, 0.85, pz);
+        const twinkle = 0.45 + 0.55 * Math.sin(time * p.speed + p.phase);
+        const alpha = fadeIn * fadeOut * twinkle * 0.95;
+        if (alpha <= 0.01) continue;
+
+        const driftX = Math.sin(time * 0.55 + p.phase) * 0.024 + Math.cos(time * 0.23 + p.phase) * 0.012;
+        const driftY = Math.cos(time * 0.48 + p.phase * 1.3) * 0.022;
+        const sx = vpX + (Math.cos(p.angle) * p.radius + driftX) * CONFIG.archW * baseScale * sc;
+        const sy = vpY + (Math.sin(p.angle) * p.radius + driftY) * CONFIG.archH * baseScale * sc;
+        if (sx < -24 || sx > viewW + 24 || sy < -24 || sy > viewH + 24) continue;
+
+        const rad = clamp(p.size * (0.55 + sc * 0.62), 1.0, 4.2);
+        const coreCol = p.warm ? '255, 244, 196' : '218, 255, 194';
+        const haloCol = p.warm ? '255, 206, 98'  : '156, 234, 146';
+
+        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rad * 2.6);
+        g.addColorStop(0.0, `rgba(${coreCol}, ${alpha})`);
+        g.addColorStop(0.35, `rgba(${haloCol}, ${alpha * 0.58})`);
+        g.addColorStop(1.0, `rgba(${haloCol}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(sx, sy, rad * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawSpritesInBand(zNear, zFar, vpX, vpY, baseScale, time) {
+      for (const s of loadedSprites) {
+        if (!s.ready) continue;
+        const sz = s.distance - distance;
+        if (sz < zNear || sz >= zFar) continue;
+
+        const sc = scaleAtDepth(sz);
+        const fadeIn = smoothstep(CONFIG.layerCount, CONFIG.layerCount - 1.2, sz);
+        const fadeOut = smoothstep(0.08, 0.55, sz);
+        const alpha = fadeIn * fadeOut;
+        if (alpha <= 0.01) continue;
+
+        let swayRot = 0;
+        let floatY = 0;
+        if (s.anims.includes('sway'))  swayRot = Math.sin(time * 1.6 + s.seed) * 0.045;
+        if (s.anims.includes('float')) floatY  = Math.sin(time * 2.0 + s.seed) * 14 * sc * baseScale;
+
+        const w = s.img.naturalWidth * (s.scale || 1) * baseScale * sc * 0.55;
+        const h = s.img.naturalHeight * (s.scale || 1) * baseScale * sc * 0.55;
+        const sx = vpX + (s.x || 0) * CONFIG.archW * baseScale * sc;
+        const sy = vpY + (s.y || 0) * CONFIG.archH * baseScale * sc + floatY;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(sx, sy);
+        if (swayRot) ctx.rotate(swayRot);
+        ctx.drawImage(s.img, -w * 0.5, -h * 0.5, w, h);
+        ctx.restore();
+
+        s.screenRect = { x: sx - w * 0.5, y: sy - h * 0.5, w, h, z: sz };
+      }
+    }
+
+    let lastTime = performance.now();
+
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const time = now * 0.001;
+
+      // --- 1) Física da caminhada (inércia suave + limite mínimo distance = 0) ---
+      const input = isModalOpen() ? 0 : (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
+      if (input !== 0) {
+        velocity += (input * CONFIG.maxSpeed - velocity) * (1 - Math.exp(-dt * CONFIG.accel));
+      } else {
+        velocity *= Math.exp(-dt * CONFIG.friction);
+        if (Math.abs(velocity) < 0.002) velocity = 0;
+      }
+
+      distance += velocity * dt;
+      if (distance < 0) {
+        distance = 0;
+        velocity = Math.max(0, velocity);
+      }
+
+      // --- 2) Head bobbing 2D sutil (apenas enquanto o usuário estiver andando) ---
+      const speed = Math.abs(velocity);
+      const targetBob = clamp(speed / CONFIG.maxSpeed, 0, 1);
+      bobAmp += (targetBob - bobAmp) * (1 - Math.exp(-dt * 6.5));
+      stridePhase += speed * dt * 6.2;
+
+      const bobY = Math.sin(stridePhase * 2) * 11 * bobAmp;
+      const bobX = Math.sin(stridePhase) * 4.5 * bobAmp;
+
+      const baseScale = Math.max(viewW / CONFIG.archW, viewH / CONFIG.archH);
+      const vpX = viewW * CONFIG.vpX + bobX;
+      const vpY = viewH * CONFIG.vpY + bobY;
+
+      for (const s of loadedSprites) s.screenRect = null;
+
+      // --- 3) Fundo distante + chão contínuo da trilha ---
+      const bdScale = Math.max(viewW / backdropCanvas.width, viewH / backdropCanvas.height) * 1.08;
+      const bdW = backdropCanvas.width * bdScale;
+      const bdH = backdropCanvas.height * bdScale;
+      const bdX = viewW * 0.5 - bdW * 0.5 + bobX * 0.22;
+      const bdY = viewH * 0.5 - bdH * 0.5 + bobY * 0.22;
+      ctx.drawImage(backdropCanvas, bdX, bdY, bdW, bdH);
+
+      drawLightRays(vpX, vpY, time, baseScale);
+
+      // --- 4) Pool Multiplano 2D (do arco mais distante até o mais próximo) ---
+      const baseIdx = Math.floor(distance);
+      const frac = distance - baseIdx;
+
+      for (let i = CONFIG.layerCount - 1; i >= 0; i--) {
+        const z = i + (1 - frac);
+        const zNext = z - 1;
+        const archIdx = baseIdx + i + 1;
+        const variant = ((archIdx % CONFIG.archVariants) + CONFIG.archVariants) % CONFIG.archVariants;
+        const flipX = (archIdx & 1) === 1 ? -1 : 1;
+
+        const sc = scaleAtDepth(z);
+        const fadeIn  = smoothstep(CONFIG.layerCount, CONFIG.layerCount - 1.15, z);
+        const fadeOut = smoothstep(0.02, 0.34, z);
+        const alpha = fadeIn * fadeOut;
+
+        if (alpha > 0.005) {
+          const arch = archCanvases[variant];
+          const drawW = CONFIG.archW * baseScale * sc;
+          const drawH = CONFIG.archH * baseScale * sc;
+
+          const windX = Math.sin(time * 0.65 + archIdx * 1.7) * 2.2 * sc;
+          const windY = Math.cos(time * 0.52 + archIdx * 1.3) * 1.4 * sc;
+
+          const parallax = clamp(1 - z / CONFIG.layerCount, 0, 1);
+          const ox = vpX + bobX * parallax * 0.55 + windX;
+          const oy = vpY + bobY * parallax * 0.55 + windY;
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(ox, oy);
+          if (flipX < 0) ctx.scale(-1, 1);
+          ctx.drawImage(
+            arch,
+            -drawW * CONFIG.vpX,
+            -drawH * CONFIG.vpY,
+            drawW,
+            drawH
+          );
+          ctx.restore();
+        }
+
+        const mistAlpha = lerp(0.03, 0.19, clamp(z / CONFIG.layerCount, 0, 1));
+        drawMistVeil(vpX, vpY, mistAlpha);
+
+        drawSpritesInBand(Math.max(0, zNext), z, vpX, vpY, baseScale, time);
+        drawParticlesInBand(Math.max(0, zNext), z, vpX, vpY, baseScale, time);
+      }
+
+      // --- 5) Vinheta cinematográfica escura nas bordas ---
+      const vigR = Math.hypot(viewW, viewH) * 0.58;
+      const vig = ctx.createRadialGradient(viewW * 0.5, viewH * 0.48, vigR * 0.38, viewW * 0.5, viewH * 0.5, vigR);
+      vig.addColorStop(0.0, 'rgba(7, 19, 20, 0)');
+      vig.addColorStop(0.70, 'rgba(7, 19, 20, 0.34)');
+      vig.addColorStop(1.0, 'rgba(4, 12, 13, 0.90)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
+
+    requestAnimationFrame(frame);
+  })();
   </script>
 </body>
 </html>
