@@ -6,29 +6,38 @@
   <title>Feral Jackalope — Forest Walk</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body, html {
+    html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #070b09;
+      background: #070c09;
       font-family: 'Georgia', serif;
       user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      overscroll-behavior: none;
     }
-    #canvas-container {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-    }
-    /* Vinheta atmosférica para fundir as bordas */
+    #canvas-container { position: fixed; inset: 0; }
+
+    /* Vinheta escura nas bordas */
     .vignette {
       position: fixed;
       inset: 0;
       pointer-events: none;
-      background: radial-gradient(circle at center, transparent 45%, rgba(4, 8, 6, 0.88) 100%);
       z-index: 5;
+      background: radial-gradient(ellipse at 50% 45%, transparent 38%, rgba(4, 8, 6, 0.55) 70%, rgba(3, 6, 4, 0.95) 100%);
     }
-    /* Modal limpo que abre só quando clica em um objeto/quadro interativo */
+
+    /* Fade-in inicial (sem textos) */
+    #fade {
+      position: fixed;
+      inset: 0;
+      background: #030504;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    /* Modal de inspeção (só abre ao clicar em objetos interativos futuros) */
     #inspect-modal {
       position: fixed;
       inset: 0;
@@ -48,14 +57,11 @@
       padding: 1.5rem;
       color: #e2e8e4;
       text-align: center;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
     }
-    .modal-card img {
-      max-width: 100%;
-      max-height: 65vh;
-      margin-bottom: 1rem;
-      border: 1px solid #3a4f44;
-    }
+    .modal-card img { max-width: 100%; max-height: 65vh; margin-bottom: 1rem; border: 1px solid #3a4f44; }
+    .modal-card h3 { letter-spacing: 2px; font-weight: normal; }
+    .modal-card p { font-size: 0.9rem; color: #9cb3a6; margin-top: 0.5rem; }
     .close-btn {
       margin-top: 1rem;
       background: transparent;
@@ -66,313 +72,638 @@
       letter-spacing: 2px;
       font-size: 0.75rem;
     }
-    /* Dica de controles */
-    #hint {
-      position: fixed;
-      bottom: 1.5rem;
-      left: 50%;
-      transform: translateX(-50%);
-      color: #9cb3a6;
-      font-size: 0.75rem;
-      letter-spacing: 3px;
-      z-index: 10;
-      pointer-events: none;
-      opacity: 0.8;
-    }
   </style>
 </head>
 <body>
-
   <div id="canvas-container"></div>
   <div class="vignette"></div>
-  <div id="hint">W / S · ↑ / ↓ · SCROLL · SWIPE</div>
+  <div id="fade"></div>
 
-  <!-- Modal de Inspeção de Arte / Easter Egg -->
   <div id="inspect-modal">
     <div class="modal-card">
       <img id="modal-img" src="" alt="Artwork" />
-      <h3 id="modal-title" style="letter-spacing: 2px; font-weight: normal;"></h3>
-      <p id="modal-desc" style="font-size: 0.9rem; color: #9cb3a6; margin-top: 0.5rem;"></p>
+      <h3 id="modal-title"></h3>
+      <p id="modal-desc"></p>
       <button class="close-btn" onclick="closeModal()">CLOSE</button>
     </div>
   </div>
 
-  <!-- Three.js & GSAP via CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
 
   <script>
-    // =========================================================================
-    // 1. CONFIGURAÇÃO DOS OBJETOS DA CENA (Adicione suas imagens PNG aqui!)
-    // =========================================================================
-    // z: posição na trilha (0 = início, -100 = fundo da galeria)
-    // anim: 'sway' (balança vento), 'float' (flutua), 'pulse' (brilho/respiração), 'none'
-    const SCENE_OBJECTS = [
-      {
-        id: 'forest-bg',
-        src: 'floresta.jpg', // Sua imagem base da floresta
-        x: 0, y: 0, z: -18,
-        width: 34, height: 19,
-        anim: 'none',
-        interactive: false
-      },
-      // EXEMPLO DE COMO ENCAIXAR NOVOS OBJETOS:
-      // {
-      //   id: 'arco-jackalope',
-      //   src: 'assets/arco.png',
-      //   x: 0, y: 0.5, z: -32,
-      //   width: 14, height: 10,
-      //   anim: 'none',
-      //   interactive: false
-      // },
-      // {
-      //   id: 'quadro-ivantill',
-      //   src: 'assets/arte1.png',
-      //   x: -3.5, y: 0.2, z: -75,
-      //   width: 3.2, height: 4.2,
-      //   anim: 'float',
-      //   interactive: true,
-      //   title: 'IVANTILL — STUDY #01',
-      //   desc: 'Digital Illustration • Clip Studio Paint'
-      // }
-    ];
+  // ===========================================================================
+  // 0. CONFIGURAÇÃO GERAL
+  // ===========================================================================
+  const CONFIG = {
+    fogColor: 0x070c09,
+    fogDensity: 0.032,
+    eyeHeight: 1.65,
+    startZ: 0,            // ponto de partida (não dá para andar para trás dele)
+    endZ: null,           // null = trilha infinita. Ex: -400 para travar no fim (galeria)
+    chunkLength: 24,      // comprimento de cada segmento de floresta
+    chunkCount: 7,        // segmentos ativos ao mesmo tempo (pool)
+    maxSpeed: 4.2,        // unidades/s andando
+    tex: 'assets/forest/'
+  };
 
-    // =========================================================================
-    // 2. INICIALIZAÇÃO DO MUNDO 3D (THREE.JS)
-    // =========================================================================
-    const container = document.getElementById('canvas-container');
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x070c09, 0.028); // Névoa verde-musgo escura
+  // Curva da trilha (a MESMA fórmula é usada nos shaders do chão e das partículas)
+  function pathX(z) {
+    return Math.sin(z * 0.045) * 2.2 + Math.sin(z * 0.017 + 1.3) * 1.6;
+  }
+  const PATH_GLSL = `
+    float pathX(float z) { return sin(z * 0.045) * 2.2 + sin(z * 0.017 + 1.3) * 1.6; }
+  `;
 
-    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 150);
-    camera.position.set(0, 0, 5); // Posição inicial do jogador
+  // ===========================================================================
+  // 1. WAYPOINTS — pontos da jornada no eixo Z (objetos futuros / galeria)
+  // ===========================================================================
+  // z            : posição na trilha (negativo = mais para dentro da floresta)
+  // clearRadius  : abre uma clareira (remove árvores) em volta do ponto
+  // triggerRadius: distância que dispara onEnter / onLeave
+  // objects      : PNGs posicionados relativos ao waypoint
+  //   anim: 'none' | 'sway' | 'float' | 'pulse' | 'flicker'
+  //   interactive: true abre o modal com title/desc ao clicar
+  const WAYPOINTS = [
+    // {
+    //   id: 'arco-jackalope',
+    //   z: -60,
+    //   clearRadius: 8,
+    //   triggerRadius: 12,
+    //   objects: [
+    //     { src: 'assets/arco.png', x: 0, y: 0, z: 0, width: 10, height: 8, anim: 'none' }
+    //   ],
+    //   onEnter: () => console.log('chegou no arco'),
+    //   onLeave: () => console.log('saiu do arco')
+    // },
+    // {
+    //   id: 'galeria',
+    //   z: -400,
+    //   clearRadius: 20,
+    //   objects: [
+    //     { src: 'assets/arte1.png', x: -3.5, y: 1.8, z: 0, width: 3.2, height: 4.2,
+    //       anim: 'float', interactive: true,
+    //       title: 'IVANTILL — STUDY #01', desc: 'Digital Illustration • Clip Studio Paint' }
+    //   ]
+    // }
+  ];
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    container.appendChild(renderer.domElement);
+  // ===========================================================================
+  // 2. CENA, CÂMERA, RENDERER
+  // ===========================================================================
+  const container = document.getElementById('canvas-container');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(CONFIG.fogColor);
+  scene.fog = new THREE.FogExp2(CONFIG.fogColor, CONFIG.fogDensity);
 
-    const textureLoader = new THREE.TextureLoader();
-    const animatedMeshes = [];
-    const interactiveMeshes = [];
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 220);
+  camera.position.set(0, CONFIG.eyeHeight, CONFIG.startZ);
+  scene.add(camera);
 
-    // Textura provisória (gradiente de floresta) caso a imagem ainda não exista
-    function makePlaceholderTexture(label) {
-      const c = document.createElement('canvas');
-      c.width = 512; c.height = 288;
-      const g = c.getContext('2d');
-      const grad = g.createLinearGradient(0, 0, 0, c.height);
-      grad.addColorStop(0, '#1b2a22');
-      grad.addColorStop(1, '#0a110d');
-      g.fillStyle = grad;
-      g.fillRect(0, 0, c.width, c.height);
-      g.fillStyle = '#0d1611';
-      for (let i = 0; i < 40; i++) {
-        const x = Math.random() * c.width, w = 6 + Math.random() * 18;
-        g.fillRect(x, 0, w, c.height);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setSize(innerWidth, innerHeight);
+  container.appendChild(renderer.domElement);
+
+  // Luzes: céu esverdeado + luz filtrada vindo do fundo/alto da floresta
+  scene.add(new THREE.HemisphereLight(0xc4e0a8, 0x101a12, 1.25));
+  const sun = new THREE.DirectionalLight(0xeaffc8, 0.9);
+  sun.position.set(0.4, 1, -0.7);
+  scene.add(sun);
+
+  // ===========================================================================
+  // 3. TEXTURAS
+  // ===========================================================================
+  const manager = new THREE.LoadingManager();
+  const loader = new THREE.TextureLoader(manager);
+  function tex(name, wrap = THREE.ClampToEdgeWrapping) {
+    const t = loader.load(CONFIG.tex + name);
+    t.wrapS = t.wrapT = wrap;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return t;
+  }
+  const T = {
+    backdrop: tex('backdrop.jpg'),
+    moss: tex('moss.jpg', THREE.MirroredRepeatWrapping),
+    bark: ['bark1.jpg', 'bark2.jpg', 'bark3.jpg'].map(n => {
+      const t = tex(n, THREE.MirroredRepeatWrapping);
+      t.repeat.set(2, 5);
+      return t;
+    }),
+    foliage: ['foliage1.png', 'foliage2.png', 'foliage3.png'].map(n => tex(n)),
+    fern: ['fern1.png', 'fern2.png', 'fern3.png'].map(n => tex(n)),
+    ray: tex('ray.png')
+  };
+
+  // Fade-in quando tudo carregar
+  manager.onLoad = () => gsap.to('#fade', { opacity: 0, duration: 2.4, ease: 'power2.inOut' });
+  manager.onError = (url) => console.warn('Falha ao carregar', url);
+  setTimeout(() => gsap.to('#fade', { opacity: 0, duration: 1.5 }), 6000); // fallback
+
+  // ===========================================================================
+  // 4. FUNDO DISTANTE (a imagem de referência, acompanhando a câmera)
+  // ===========================================================================
+  // O horizonte da imagem (≈60% da altura) fica alinhado à altura dos olhos.
+  const BD_DIST = 110, BD_W = 320, BD_H = BD_W * (1536 / 2752), BD_HORIZON = 0.60;
+  const backdrop = new THREE.Mesh(
+    new THREE.PlaneGeometry(BD_W, BD_H),
+    new THREE.MeshBasicMaterial({ map: T.backdrop, fog: false, depthWrite: false, color: 0xd8e0d8 })
+  );
+  backdrop.position.set(0, BD_H * BD_HORIZON - BD_H / 2, -BD_DIST);
+  backdrop.renderOrder = -10;
+  camera.add(backdrop);
+
+  // ===========================================================================
+  // 5. CHÃO INFINITO (musgo + trilha sinuosa brilhante) — shader com RepeatWrapping
+  // ===========================================================================
+  const groundMat = new THREE.ShaderMaterial({
+    fog: true,
+    uniforms: THREE.UniformsUtils.merge([
+      THREE.UniformsLib.fog,
+      { uMoss: { value: null }, uTime: { value: 0 } }
+    ]),
+    vertexShader: `
+      varying vec3 vWorld;
+      #include <fog_pars_vertex>
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        vec4 mvPosition = viewMatrix * wp;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
       }
-      g.fillStyle = '#6b8e7b';
-      g.font = '16px Georgia';
-      g.textAlign = 'center';
-      g.fillText('missing: ' + label, c.width / 2, c.height / 2);
-      return new THREE.CanvasTexture(c);
+    `,
+    fragmentShader: `
+      uniform sampler2D uMoss;
+      uniform float uTime;
+      varying vec3 vWorld;
+      #include <fog_pars_fragment>
+      ${PATH_GLSL}
+      void main() {
+        vec2 uv = vWorld.xz / 4.5;
+        vec3 a = texture2D(uMoss, uv).rgb;
+        vec3 b = texture2D(uMoss, uv * 0.31 + vec2(0.37, 0.71)).rgb;
+        vec3 col = mix(a, b, 0.45) * 1.05;
+
+        float dx = vWorld.x - pathX(vWorld.z);
+        // faixa de terra pisada
+        float band = exp(-dx * dx / 0.45);
+        col = mix(col, col * 0.75 + vec3(0.035, 0.04, 0.02), band * 0.55);
+        // fios de luz da trilha (como na referência)
+        float s1 = exp(-pow(dx - 0.13 * sin(vWorld.z * 0.8), 2.0) / 0.0045);
+        float s2 = exp(-pow(dx + 0.16 * sin(vWorld.z * 0.55 + 1.0), 2.0) / 0.003);
+        float s3 = exp(-pow(dx - 0.05 * sin(vWorld.z * 1.3 + 2.0), 2.0) / 0.002);
+        float flow = 0.6 + 0.4 * sin(vWorld.z * 1.4 + uTime * 1.6);
+        vec3 glow = vec3(0.80, 0.96, 0.58);
+        col += glow * (s1 * 0.85 + s2 * 0.55 + s3 * 0.4) * flow;
+        col += vec3(0.22, 0.36, 0.12) * exp(-dx * dx / 0.7) * 0.35;
+        gl_FragColor = vec4(col, 1.0);
+        #include <fog_fragment>
+      }
+    `
+  });
+  groundMat.uniforms.uMoss.value = T.moss;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 260), groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+
+  // ===========================================================================
+  // 6. GEOMETRIAS / MATERIAIS COMPARTILHADOS DA FLORESTA
+  // ===========================================================================
+  // Tronco: cilindro unitário com afunilamento, raízes (flare) e irregularidade
+  function makeTrunkGeometry() {
+    const g = new THREE.CylinderGeometry(1, 1, 1, 16, 24, true);
+    g.translate(0, 0.5, 0);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const ang = Math.atan2(z, x);
+      let r = 1 - 0.38 * y;                                   // afunila
+      r *= 1 + 0.9 * Math.exp(-y * 55) * (0.7 + 0.3 * Math.sin(ang * 5)); // raízes
+      r *= 1 + 0.05 * Math.sin(ang * 3 + y * 20) + 0.03 * Math.sin(ang * 7);
+      p.setX(i, Math.cos(ang) * r);
+      p.setZ(i, Math.sin(ang) * r);
     }
+    g.computeVertexNormals();
+    return g;
+  }
+  const trunkGeo = makeTrunkGeometry();
+  const barkMats = T.bark.map(t => new THREE.MeshLambertMaterial({ map: t }));
 
-    function addObjectMesh(obj, texture) {
-      if (texture.encoding !== undefined) texture.encoding = THREE.sRGBEncoding;
-      const geometry = new THREE.PlaneGeometry(obj.width, obj.height);
-      const material = new THREE.MeshBasicMaterial({
-        map: texture,
-        transparent: true,
-        depthWrite: false
-      });
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(obj.x, obj.y, obj.z);
-      mesh.renderOrder = Math.round(obj.z * 10); // objetos mais distantes desenhados primeiro
-      mesh.userData = obj;
-      scene.add(mesh);
+  const foliageGeo = new THREE.PlaneGeometry(1, 0.75);
+  const fernGeo = new THREE.PlaneGeometry(1, 0.375);
+  fernGeo.translate(0, 0.1875, 0);
+  const rayGeo = new THREE.PlaneGeometry(1, 1);
 
-      if (obj.anim && obj.anim !== 'none') animatedMeshes.push(mesh);
-      if (obj.interactive) interactiveMeshes.push(mesh);
+  const cardMat = (map, tint) => new THREE.MeshBasicMaterial({
+    map, color: tint, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide
+  });
+  // Variações de tonalidade (próximo = mais escuro/contraste, como na foto)
+  const foliageMats = [], fernMats = [];
+  [0xb8c8b0, 0x8fa28a, 0x6e806c].forEach(c => {
+    T.foliage.forEach(t => foliageMats.push(cardMat(t, c)));
+    T.fern.forEach(t => fernMats.push(cardMat(t, c)));
+  });
+  const rayMat = new THREE.MeshBasicMaterial({
+    map: T.ray, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending,
+    depthWrite: false, side: THREE.DoubleSide
+  });
+  // Respiração suave dos raios de sol
+  gsap.to(rayMat, { opacity: 0.16, duration: 4.5, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+
+  // ===========================================================================
+  // 7. CHUNK LOOPING (Object Pooling no eixo Z)
+  // ===========================================================================
+  // Cada chunk tem um número fixo de troncos/folhagens/samambaias/raios.
+  // Quando um chunk fica para trás da câmera, ele é reposicionado no horizonte
+  // e redistribuído com uma seed determinística (mesmo lugar = mesma floresta).
+  const PER_CHUNK = { trunks: 18, foliage: 12, ferns: 30, rays: 2 };
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function makeChunk() {
+    const group = new THREE.Group();
+    const c = { group, index: null, trunks: [], foliage: [], ferns: [], rays: [] };
+    for (let i = 0; i < PER_CHUNK.trunks; i++) {
+      const m = new THREE.Mesh(trunkGeo, barkMats[0]); c.trunks.push(m); group.add(m);
     }
+    for (let i = 0; i < PER_CHUNK.foliage; i++) {
+      const m = new THREE.Mesh(foliageGeo, foliageMats[0]); c.foliage.push(m); group.add(m);
+    }
+    for (let i = 0; i < PER_CHUNK.ferns; i++) {
+      const m = new THREE.Mesh(fernGeo, fernMats[0]); c.ferns.push(m); group.add(m);
+    }
+    for (let i = 0; i < PER_CHUNK.rays; i++) {
+      const m = new THREE.Mesh(rayGeo, rayMat); m.renderOrder = 50; c.rays.push(m); group.add(m);
+    }
+    scene.add(group);
+    return c;
+  }
 
-    // Carrega cada objeto da lista SCENE_OBJECTS para o mundo
-    SCENE_OBJECTS.forEach((obj) => {
-      textureLoader.load(
-        obj.src,
-        (texture) => addObjectMesh(obj, texture),
-        undefined,
-        () => {
-          console.warn('Não foi possível carregar:', obj.src);
-          addObjectMesh(obj, makePlaceholderTexture(obj.src));
-        }
-      );
+  function inClearing(x, z) {
+    for (const wp of WAYPOINTS) {
+      if (!wp.clearRadius) continue;
+      if (Math.abs(z - wp.z) < wp.clearRadius && Math.abs(x) < (wp.clearWidth || 9)) return true;
+    }
+    return false;
+  }
+
+  // Encontra um ponto livre (longe da câmera e da trilha)
+  function freeSpot(rnd, z0, L, minX, maxX, margin) {
+    for (let t = 0; t < 8; t++) {
+      const z = z0 - rnd() * L;
+      const side = rnd() < 0.5 ? -1 : 1;
+      const x = side * (minX + Math.pow(rnd(), 0.9) * (maxX - minX));
+      if (Math.abs(x) < margin + 0.9) continue;                // corredor da câmera
+      if (Math.abs(x - pathX(z)) < margin + 0.9) continue;     // trilha
+      if (inClearing(x, z)) continue;
+      return { x, z };
+    }
+    return null;
+  }
+
+  function layoutChunk(c, index) {
+    c.index = index;
+    const L = CONFIG.chunkLength;
+    const z0 = -index * L;
+    const rnd = mulberry32(index * 9973 + 17);
+
+    // --- Troncos
+    c.trunks.forEach((m, i) => {
+      const hero = rnd() < 0.12;
+      const r = hero ? 0.75 + rnd() * 0.35 : 0.22 + Math.pow(rnd(), 1.6) * 0.55;
+      const spot = freeSpot(rnd, z0, L, 1.6, i < 12 ? 14 : 26, r);
+      if (!spot) { m.visible = false; return; }
+      m.visible = true;
+      const h = 30 + rnd() * 14;
+      m.position.set(spot.x, -0.05, spot.z);
+      m.scale.set(r, h, r);
+      m.rotation.set((rnd() - 0.5) * 0.04, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.05);
+      m.material = barkMats[Math.floor(rnd() * barkMats.length)];
     });
 
-    // =========================================================================
-    // 3. PARTÍCULAS DE VAGA-LUMES (AMBIENTAÇÃO)
-    // =========================================================================
-    const fireflyCount = 180;
-    const fireflyGeo = new THREE.BufferGeometry();
-    const fireflyPositions = new Float32Array(fireflyCount * 3);
+    // --- Folhagens / galhos (copas e galhos baixos)
+    c.foliage.forEach((m, i) => {
+      const low = i < 4;
+      const z = z0 - rnd() * L;
+      const side = rnd() < 0.5 ? -1 : 1;
+      const x = low ? side * (2.6 + rnd() * 8) : (rnd() - 0.5) * 30;
+      const y = low ? 2.2 + rnd() * 2.2 : 5.5 + rnd() * 7;
+      if (inClearing(x, z) && low) { m.visible = false; return; }
+      m.visible = true;
+      const w = low ? 3.5 + rnd() * 3 : 6 + rnd() * 7;
+      m.position.set(x, y, z);
+      m.scale.set(w * (rnd() < 0.5 ? -1 : 1), w, 1);
+      m.rotation.set(0, (rnd() - 0.5) * 0.6, (rnd() - 0.5) * 0.3);
+      m.material = foliageMats[Math.floor(rnd() * foliageMats.length)];
+      m.userData.swayBase = m.rotation.z;
+      m.userData.swaySeed = rnd() * 10;
+    });
 
-    for (let i = 0; i < fireflyCount; i++) {
-      fireflyPositions[i * 3] = (Math.random() - 0.5) * 30;     // X
-      fireflyPositions[i * 3 + 1] = (Math.random() - 0.3) * 12; // Y
-      fireflyPositions[i * 3 + 2] = -Math.random() * 90 + 5;    // Z ao longo da trilha
+    // --- Samambaias / musgo alto
+    c.ferns.forEach((m) => {
+      const spot = freeSpot(rnd, z0, L, 0.6, 16, 0.2);
+      if (!spot) { m.visible = false; return; }
+      m.visible = true;
+      const w = 2.2 + rnd() * 3.5;
+      m.position.set(spot.x, -0.06, spot.z);
+      m.scale.set(w * (rnd() < 0.5 ? -1 : 1), w * (0.8 + rnd() * 0.5), 1);
+      m.rotation.set(0, (rnd() - 0.5) * 0.9, 0);
+      m.material = fernMats[Math.floor(rnd() * fernMats.length)];
+    });
+
+    // --- Raios de luz volumétrica entre as copas
+    c.rays.forEach((m) => {
+      const z = z0 - rnd() * L;
+      m.position.set((rnd() - 0.5) * 18, 11, z);
+      m.scale.set(2.5 + rnd() * 4, 30, 1);
+      m.rotation.set(0, (rnd() - 0.5) * 0.4, 0.28 + (rnd() - 0.5) * 0.1);
+    });
+  }
+
+  const chunks = Array.from({ length: CONFIG.chunkCount }, makeChunk);
+
+  function updateChunks(camZ) {
+    const L = CONFIG.chunkLength;
+    const first = Math.floor(-camZ / L) - 1;   // 1 chunk atrás da câmera
+    const wanted = new Set();
+    for (let i = 0; i < CONFIG.chunkCount; i++) wanted.add(first + i);
+    const free = [];
+    chunks.forEach(c => { if (wanted.has(c.index)) wanted.delete(c.index); else free.push(c); });
+    wanted.forEach(idx => layoutChunk(free.pop(), idx));
+  }
+
+  // ===========================================================================
+  // 8. VAGA-LUMES (bokeh dourado) + FAÍSCAS DA TRILHA
+  // ===========================================================================
+  const FIREFLY_RANGE = 90;
+  function makeFireflies() {
+    const FREE = 320, PATH = 220, N = FREE + PATH;
+    const base = new Float32Array(N * 3), seed = new Float32Array(N),
+          size = new Float32Array(N), type = new Float32Array(N);
+    const rnd = mulberry32(42);
+    for (let i = 0; i < N; i++) {
+      seed[i] = rnd();
+      if (i < FREE) {
+        base[i * 3] = (rnd() - 0.5) * 28;
+        base[i * 3 + 1] = 0.15 + Math.pow(rnd(), 1.7) * 7;
+        size[i] = rnd() < 0.06 ? 0.45 + rnd() * 0.4 : 0.08 + rnd() * 0.14; // alguns bokeh grandes
+        type[i] = 0;
+      } else {
+        const g = (rnd() + rnd() + rnd() - 1.5) * 0.7;               // concentra perto da trilha
+        base[i * 3] = g;
+        base[i * 3 + 1] = 0.03 + Math.pow(rnd(), 2) * 0.5;
+        size[i] = 0.03 + rnd() * 0.05;
+        type[i] = 1;
+      }
+      base[i * 3 + 2] = -rnd() * FIREFLY_RANGE;
     }
-    fireflyGeo.setAttribute('position', new THREE.BufferAttribute(fireflyPositions, 3));
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); // não usado
+    geo.setAttribute('aBase', new THREE.BufferAttribute(base, 3));
+    geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    geo.setAttribute('aType', new THREE.BufferAttribute(type, 1));
 
-    const fireflyMat = new THREE.PointsMaterial({
-      color: 0xe6d27a,
-      size: 0.14,
+    const mat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.85,
-      depthWrite: false
-    });
-    const fireflies = new THREE.Points(fireflyGeo, fireflyMat);
-    fireflies.renderOrder = 1000;
-    scene.add(fireflies);
-
-    // Brilho "respirando" dos vaga-lumes via GSAP
-    gsap.to(fireflyMat, { opacity: 0.35, duration: 2.2, yoyo: true, repeat: -1, ease: 'sine.inOut' });
-
-    // =========================================================================
-    // 4. MECÂNICA DE CAMINHAR (APENAS FRENTE E TRÁS)
-    // =========================================================================
-    const MIN_Z = -85; // Limite final (fundo da galeria)
-    const MAX_Z = 5;   // Limite inicial (entrada da floresta)
-    let targetZ = MAX_Z;
-    let currentZ = MAX_Z;
-    const keys = { forward: false, backward: false };
-    const clampZ = (z) => Math.max(MIN_Z, Math.min(MAX_Z, z));
-
-    // Teclado (W / S / Setas)
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.forward = true;
-      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.backward = true;
-      if (e.key === 'Escape') closeModal();
-    });
-    window.addEventListener('keyup', (e) => {
-      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.forward = false;
-      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.backward = false;
-    });
-
-    // Scroll do Mouse (rodinha para baixo = andar para frente)
-    window.addEventListener('wheel', (e) => {
-      if (isModalOpen()) return;
-      targetZ = clampZ(targetZ - e.deltaY * 0.015);
-    }, { passive: true });
-
-    // Touch no Celular (arrastar para cima = andar para frente)
-    let touchStartY = 0;
-    window.addEventListener('touchstart', (e) => {
-      touchStartY = e.touches[0].clientY;
-    }, { passive: true });
-
-    window.addEventListener('touchmove', (e) => {
-      if (isModalOpen()) return;
-      const deltaY = touchStartY - e.touches[0].clientY;
-      touchStartY = e.touches[0].clientY;
-      targetZ = clampZ(targetZ - deltaY * 0.04);
-    }, { passive: true });
-
-    // =========================================================================
-    // 5. CLIQUE EM OBJETOS INTERATIVOS (RAYCASTER)
-    // =========================================================================
-    const raycaster = new THREE.Raycaster();
-    const mouse = new THREE.Vector2();
-    const modal = document.getElementById('inspect-modal');
-
-    function isModalOpen() { return modal.classList.contains('active'); }
-
-    function pickInteractive(clientX, clientY) {
-      mouse.x = (clientX / window.innerWidth) * 2 - 1;
-      mouse.y = -(clientY / window.innerHeight) * 2 + 1;
-      raycaster.setFromCamera(mouse, camera);
-      const hits = raycaster.intersectObjects(interactiveMeshes);
-      return hits.length > 0 ? hits[0].object : null;
-    }
-
-    window.addEventListener('click', (e) => {
-      if (isModalOpen()) {
-        if (e.target === modal) closeModal(); // clique fora do card fecha
-        return;
-      }
-      const hit = pickInteractive(e.clientX, e.clientY);
-      if (hit) {
-        const data = hit.userData;
-        document.getElementById('modal-img').src = data.src;
-        document.getElementById('modal-title').innerText = data.title || '';
-        document.getElementById('modal-desc').innerText = data.desc || '';
-        modal.classList.add('active');
-      }
-    });
-
-    // Cursor de "mãozinha" ao passar sobre objetos clicáveis
-    window.addEventListener('mousemove', (e) => {
-      if (isModalOpen()) return;
-      document.body.style.cursor = pickInteractive(e.clientX, e.clientY) ? 'pointer' : 'default';
-    });
-
-    function closeModal() {
-      modal.classList.remove('active');
-    }
-
-    // =========================================================================
-    // 6. LOOP DE ANIMAÇÃO (60 FPS)
-    // =========================================================================
-    const clock = new THREE.Clock();
-
-    function animate() {
-      requestAnimationFrame(animate);
-      const elapsed = clock.getElapsedTime();
-
-      // Velocidade ao segurar teclas
-      const walkSpeed = 0.22;
-      if (!isModalOpen()) {
-        if (keys.forward) targetZ -= walkSpeed;
-        if (keys.backward) targetZ += walkSpeed;
-      }
-      targetZ = clampZ(targetZ);
-
-      // Suavização da caminhada (inércia)
-      const prevZ = currentZ;
-      currentZ += (targetZ - currentZ) * 0.08;
-      const velocity = Math.abs(currentZ - prevZ);
-
-      // Move câmera e aplica leve balanço de passos (head bobbing)
-      camera.position.z = currentZ;
-      camera.position.y = Math.sin(elapsed * 8) * Math.min(velocity * 0.6, 0.08);
-
-      // Animação dos vaga-lumes
-      fireflies.position.y = Math.sin(elapsed * 0.8) * 0.25;
-      fireflies.rotation.z = Math.sin(elapsed * 0.2) * 0.03;
-
-      // Animações individuais dos objetos (sway, float, pulse)
-      animatedMeshes.forEach((mesh, idx) => {
-        const type = mesh.userData.anim;
-        if (type === 'float') {
-          mesh.position.y = mesh.userData.y + Math.sin(elapsed * 1.8 + idx) * 0.15;
-        } else if (type === 'sway') {
-          mesh.rotation.z = Math.sin(elapsed * 1.4 + idx) * 0.04;
-        } else if (type === 'pulse') {
-          const s = 1 + Math.sin(elapsed * 2.5 + idx) * 0.04;
-          mesh.scale.set(s, s, 1);
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uCamZ: { value: 0 },
+        uRange: { value: FIREFLY_RANGE },
+        uPixel: { value: renderer.getPixelRatio() * innerHeight / 900 },
+        uFog: { value: CONFIG.fogDensity },
+        uColor: { value: new THREE.Color(0xffd36b) }
+      },
+      vertexShader: `
+        uniform float uTime, uCamZ, uRange, uPixel, uFog;
+        attribute vec3 aBase;
+        attribute float aSeed, aSize, aType;
+        varying float vAlpha;
+        varying float vType;
+        ${PATH_GLSL}
+        void main() {
+          float z = uCamZ + 10.0 - mod(uCamZ + 10.0 - aBase.z, uRange);
+          vec3 p;
+          if (aType < 0.5) {
+            p = vec3(aBase.x, aBase.y, z);
+            p.x += sin(uTime * 0.31 + aSeed * 6.28) * 0.9 + sin(uTime * 0.83 + aSeed * 17.0) * 0.2;
+            p.y += sin(uTime * 0.47 + aSeed * 12.0) * 0.5;
+            p.z += cos(uTime * 0.27 + aSeed * 9.0) * 0.9;
+          } else {
+            p = vec3(pathX(z) + aBase.x, aBase.y, z);
+            p.y += sin(uTime * 1.3 + aSeed * 20.0) * 0.06;
+            p.x += sin(uTime * 0.6 + aSeed * 30.0) * 0.08;
+          }
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          float d = -mv.z;
+          gl_PointSize = aSize * uPixel * 900.0 / max(d, 0.6);
+          float flick = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(uTime * (0.9 + aSeed * 2.2) + aSeed * 40.0), 2.0);
+          float fog = exp(-pow(uFog * d * 0.75, 2.0));
+          vAlpha = flick * fog * smoothstep(0.4, 2.0, d);
+          vType = aType;
         }
-      });
-
-      renderer.render(scene, camera);
-    }
-
-    animate();
-
-    // Responsividade
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        varying float vAlpha;
+        varying float vType;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          if (d > 1.0) discard;
+          float core = smoothstep(0.45, 0.0, d);
+          float halo = exp(-d * d * 5.0) * 0.55;
+          float a = (core + halo) * vAlpha;
+          vec3 c = mix(uColor, vec3(0.85, 1.0, 0.65), vType * 0.5);
+          gl_FragColor = vec4(c * (0.7 + core * 0.9), a);
+        }
+      `
     });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    pts.renderOrder = 100;
+    scene.add(pts);
+    return mat;
+  }
+  const fireflyMat = makeFireflies();
+
+  // ===========================================================================
+  // 9. OBJETOS DOS WAYPOINTS (PNGs futuros)
+  // ===========================================================================
+  const animatedMeshes = [], interactiveMeshes = [];
+  WAYPOINTS.forEach(wp => {
+    wp._inside = false;
+    (wp.objects || []).forEach(obj => {
+      loader.load(obj.src, (t) => {
+        const mesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(obj.width, obj.height),
+          new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide })
+        );
+        const baseY = (obj.y || 0) + obj.height / 2;
+        mesh.position.set(obj.x || 0, baseY, wp.z + (obj.z || 0));
+        mesh.userData = { ...obj, baseY, waypoint: wp.id };
+        scene.add(mesh);
+        if (obj.anim && obj.anim !== 'none') animatedMeshes.push(mesh);
+        if (obj.interactive) interactiveMeshes.push(mesh);
+      });
+    });
+  });
+
+  function updateWaypoints(camZ) {
+    WAYPOINTS.forEach(wp => {
+      const inside = Math.abs(camZ - wp.z) < (wp.triggerRadius || 10);
+      if (inside && !wp._inside && wp.onEnter) wp.onEnter(wp);
+      if (!inside && wp._inside && wp.onLeave) wp.onLeave(wp);
+      wp._inside = inside;
+    });
+  }
+
+  // ===========================================================================
+  // 10. MOVIMENTO — apenas eixo Z, com inércia e head bobbing
+  // ===========================================================================
+  const keys = { fwd: false, back: false };
+  let camZ = CONFIG.startZ, velocity = 0, stridePhase = 0, bobAmp = 0;
+  // Debug: ?z=-120 inicia já dentro da trilha
+  const zParam = parseFloat(new URLSearchParams(location.search).get('z'));
+  if (!isNaN(zParam)) camZ = Math.min(CONFIG.startZ, zParam);
+  const FWD_KEYS = ['w', 'W', 'ArrowUp'], BACK_KEYS = ['s', 'S', 'ArrowDown'];
+  const modal = document.getElementById('inspect-modal');
+  const isModalOpen = () => modal.classList.contains('active');
+
+  addEventListener('keydown', e => {
+    if (FWD_KEYS.includes(e.key)) keys.fwd = true;
+    if (BACK_KEYS.includes(e.key)) keys.back = true;
+    if (e.key === 'Escape') closeModal();
+  });
+  addEventListener('keyup', e => {
+    if (FWD_KEYS.includes(e.key)) keys.fwd = false;
+    if (BACK_KEYS.includes(e.key)) keys.back = false;
+  });
+  addEventListener('blur', () => { keys.fwd = keys.back = false; });
+
+  const MAX_IMPULSE = CONFIG.maxSpeed * 1.8;
+  function impulse(v) { velocity = Math.max(-MAX_IMPULSE, Math.min(MAX_IMPULSE, velocity + v)); }
+
+  // Scroll: rolar para baixo/frente = avançar
+  addEventListener('wheel', e => {
+    if (isModalOpen()) return;
+    const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    impulse(-d * 0.012);
+  }, { passive: true });
+
+  // Touch: arrastar o dedo para cima = avançar
+  let lastTouchY = null;
+  addEventListener('touchstart', e => { lastTouchY = e.touches[0].clientY; }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (isModalOpen() || lastTouchY === null) return;
+    const y = e.touches[0].clientY;
+    impulse(-(lastTouchY - y) * 0.06);
+    lastTouchY = y;
+  }, { passive: true });
+  addEventListener('touchend', () => { lastTouchY = null; });
+
+  function updateMovement(dt) {
+    const input = isModalOpen() ? 0 : (keys.fwd ? 1 : 0) - (keys.back ? 1 : 0);
+    if (input !== 0) {
+      velocity += (-input * CONFIG.maxSpeed - velocity) * (1 - Math.exp(-dt * 3.2)); // acelera
+    } else {
+      velocity *= Math.exp(-dt * 2.2);                                              // inércia
+      if (Math.abs(velocity) < 0.003) velocity = 0;
+    }
+    camZ += velocity * dt;
+    if (camZ > CONFIG.startZ) { camZ = CONFIG.startZ; velocity = Math.min(velocity, 0); }
+    if (CONFIG.endZ !== null && camZ < CONFIG.endZ) { camZ = CONFIG.endZ; velocity = Math.max(velocity, 0); }
+
+    // Head bobbing sutil, só enquanto anda
+    const speed = Math.abs(velocity);
+    stridePhase += speed * dt * 2.3;
+    const targetAmp = Math.min(speed / CONFIG.maxSpeed, 1) * 0.055;
+    bobAmp += (targetAmp - bobAmp) * (1 - Math.exp(-dt * 6));
+    camera.position.set(0, CONFIG.eyeHeight + Math.sin(stridePhase * 2) * bobAmp, camZ);
+    camera.rotation.set(Math.sin(stridePhase * 2 + 0.6) * bobAmp * 0.04, 0, Math.sin(stridePhase) * bobAmp * 0.06);
+  }
+
+  // ===========================================================================
+  // 11. CLIQUE EM OBJETOS INTERATIVOS
+  // ===========================================================================
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  function pick(cx, cy) {
+    if (!interactiveMeshes.length) return null;
+    pointer.set((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(interactiveMeshes);
+    return hits.length ? hits[0].object : null;
+  }
+  addEventListener('click', e => {
+    if (isModalOpen()) { if (e.target === modal) closeModal(); return; }
+    const hit = pick(e.clientX, e.clientY);
+    if (!hit) return;
+    const d = hit.userData;
+    document.getElementById('modal-img').src = d.src;
+    document.getElementById('modal-title').innerText = d.title || '';
+    document.getElementById('modal-desc').innerText = d.desc || '';
+    modal.classList.add('active');
+  });
+  addEventListener('mousemove', e => {
+    if (!isModalOpen()) document.body.style.cursor = pick(e.clientX, e.clientY) ? 'pointer' : 'default';
+  });
+  function closeModal() { modal.classList.remove('active'); }
+
+  // ===========================================================================
+  // 12. LOOP PRINCIPAL
+  // ===========================================================================
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = clock.elapsedTime;
+
+    updateMovement(dt);
+    updateChunks(camZ);
+    updateWaypoints(camZ);
+
+    // chão acompanha a câmera (textura é calculada em coordenadas de mundo)
+    ground.position.set(0, 0, camZ - 100);
+    groundMat.uniforms.uTime.value = t;
+    fireflyMat.uniforms.uTime.value = t;
+    fireflyMat.uniforms.uCamZ.value = camZ;
+
+    // vento leve nas folhagens próximas
+    chunks.forEach(c => c.foliage.forEach(m => {
+      if (m.visible) m.rotation.z = m.userData.swayBase + Math.sin(t * 0.7 + m.userData.swaySeed) * 0.025;
+    }));
+
+    // animações dos objetos dos waypoints
+    animatedMeshes.forEach((m, i) => {
+      const a = m.userData.anim;
+      if (a === 'float') m.position.y = m.userData.baseY + Math.sin(t * 1.8 + i) * 0.15;
+      else if (a === 'sway') m.rotation.z = Math.sin(t * 1.4 + i) * 0.04;
+      else if (a === 'pulse') { const s = 1 + Math.sin(t * 2.5 + i) * 0.04; m.scale.set(s, s, 1); }
+      else if (a === 'flicker') m.material.opacity = 0.75 + Math.random() * 0.25;
+    });
+
+    renderer.render(scene, camera);
+  }
+  updateChunks(camZ);
+  animate();
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    fireflyMat.uniforms.uPixel.value = renderer.getPixelRatio() * innerHeight / 900;
+  });
   </script>
 </body>
 </html>
