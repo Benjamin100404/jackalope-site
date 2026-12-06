@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Feral Jackalope — Forest Walk</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #070b09;
+      font-family: 'Georgia', serif;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+    }
+    /* Vinheta atmosférica para fundir as bordas */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 45%, rgba(4, 8, 6, 0.88) 100%);
+      z-index: 5;
+    }
+    /* Modal limpo que abre só quando clica em um objeto/quadro interativo */
+    #inspect-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 7, 0.85);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 2rem;
+    }
+    #inspect-modal.active { display: flex; }
+    .modal-card {
+      max-width: 720px;
+      background: #111714;
+      border: 1px solid #2c3e35;
+      padding: 1.5rem;
+      color: #e2e8e4;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+    }
+    .modal-card img {
+      max-width: 100%;
+      max-height: 65vh;
+      margin-bottom: 1rem;
+      border: 1px solid #3a4f44;
+    }
+    .close-btn {
+      margin-top: 1rem;
+      background: transparent;
+      border: 1px solid #6b8e7b;
+      color: #c5dfd0;
+      padding: 0.4rem 1.2rem;
+      cursor: pointer;
+      letter-spacing: 2px;
+      font-size: 0.75rem;
+    }
+    /* Dica de controles */
+    #hint {
+      position: fixed;
+      bottom: 1.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #9cb3a6;
+      font-size: 0.75rem;
+      letter-spacing: 3px;
+      z-index: 10;
+      pointer-events: none;
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+  <div class="vignette"></div>
+  <div id="hint">W / S · ↑ / ↓ · SCROLL · SWIPE</div>
+
+  <!-- Modal de Inspeção de Arte / Easter Egg -->
+  <div id="inspect-modal">
+    <div class="modal-card">
+      <img id="modal-img" src="" alt="Artwork" />
+      <h3 id="modal-title" style="letter-spacing: 2px; font-weight: normal;"></h3>
+      <p id="modal-desc" style="font-size: 0.9rem; color: #9cb3a6; margin-top: 0.5rem;"></p>
+      <button class="close-btn" onclick="closeModal()">CLOSE</button>
+    </div>
+  </div>
+
+  <!-- Three.js & GSAP via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+  <script>
+    // =========================================================================
+    // 1. CONFIGURAÇÃO DOS OBJETOS DA CENA (Adicione suas imagens PNG aqui!)
+    // =========================================================================
+    // z: posição na trilha (0 = início, -100 = fundo da galeria)
+    // anim: 'sway' (balança vento), 'float' (flutua), 'pulse' (brilho/respiração), 'none'
+    const SCENE_OBJECTS = [
+      {
+        id: 'forest-bg',
+        src: 'floresta.jpg', // Sua imagem base da floresta
+        x: 0, y: 0, z: -18,
+        width: 34, height: 19,
+        anim: 'none',
+        interactive: false
+      },
+      // EXEMPLO DE COMO ENCAIXAR NOVOS OBJETOS:
+      // {
+      //   id: 'arco-jackalope',
+      //   src: 'assets/arco.png',
+      //   x: 0, y: 0.5, z: -32,
+      //   width: 14, height: 10,
+      //   anim: 'none',
+      //   interactive: false
+      // },
+      // {
+      //   id: 'quadro-ivantill',
+      //   src: 'assets/arte1.png',
+      //   x: -3.5, y: 0.2, z: -75,
+      //   width: 3.2, height: 4.2,
+      //   anim: 'float',
+      //   interactive: true,
+      //   title: 'IVANTILL — STUDY #01',
+      //   desc: 'Digital Illustration • Clip Studio Paint'
+      // }
+    ];
+
+    // =========================================================================
+    // 2. INICIALIZAÇÃO DO MUNDO 3D (THREE.JS)
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x070c09, 0.028); // Névoa verde-musgo escura
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 150);
+    camera.position.set(0, 0, 5); // Posição inicial do jogador
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const textureLoader = new THREE.TextureLoader();
+    const animatedMeshes = [];
+    const interactiveMeshes = [];
+
+    // Textura provisória (gradiente de floresta) caso a imagem ainda não exista
+    function makePlaceholderTexture(label) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 288;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 0, c.height);
+      grad.addColorStop(0, '#1b2a22');
+      grad.addColorStop(1, '#0a110d');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = '#0d1611';
+      for (let i = 0; i < 40; i++) {
+        const x = Math.random() * c.width, w = 6 + Math.random() * 18;
+        g.fillRect(x, 0, w, c.height);
+      }
+      g.fillStyle = '#6b8e7b';
+      g.font = '16px Georgia';
+      g.textAlign = 'center';
+      g.fillText('missing: ' + label, c.width / 2, c.height / 2);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function addObjectMesh(obj, texture) {
+      if (texture.encoding !== undefined) texture.encoding = THREE.sRGBEncoding;
+      const geometry = new THREE.PlaneGeometry(obj.width, obj.height);
+      const material = new THREE.MeshBasicMaterial({
+        map: texture,
+        transparent: true,
+        depthWrite: false
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(obj.x, obj.y, obj.z);
+      mesh.renderOrder = Math.round(obj.z * 10); // objetos mais distantes desenhados primeiro
+      mesh.userData = obj;
+      scene.add(mesh);
+
+      if (obj.anim && obj.anim !== 'none') animatedMeshes.push(mesh);
+      if (obj.interactive) interactiveMeshes.push(mesh);
+    }
+
+    // Carrega cada objeto da lista SCENE_OBJECTS para o mundo
+    SCENE_OBJECTS.forEach((obj) => {
+      textureLoader.load(
+        obj.src,
+        (texture) => addObjectMesh(obj, texture),
+        undefined,
+        () => {
+          console.warn('Não foi possível carregar:', obj.src);
+          addObjectMesh(obj, makePlaceholderTexture(obj.src));
+        }
+      );
+    });
+
+    // =========================================================================
+    // 3. PARTÍCULAS DE VAGA-LUMES (AMBIENTAÇÃO)
+    // =========================================================================
+    const fireflyCount = 180;
+    const fireflyGeo = new THREE.BufferGeometry();
+    const fireflyPositions = new Float32Array(fireflyCount * 3);
+
+    for (let i = 0; i < fireflyCount; i++) {
+      fireflyPositions[i * 3] = (Math.random() - 0.5) * 30;     // X
+      fireflyPositions[i * 3 + 1] = (Math.random() - 0.3) * 12; // Y
+      fireflyPositions[i * 3 + 2] = -Math.random() * 90 + 5;    // Z ao longo da trilha
+    }
+    fireflyGeo.setAttribute('position', new THREE.BufferAttribute(fireflyPositions, 3));
+
+    const fireflyMat = new THREE.PointsMaterial({
+      color: 0xe6d27a,
+      size: 0.14,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false
+    });
+    const fireflies = new THREE.Points(fireflyGeo, fireflyMat);
+    fireflies.renderOrder = 1000;
+    scene.add(fireflies);
+
+    // Brilho "respirando" dos vaga-lumes via GSAP
+    gsap.to(fireflyMat, { opacity: 0.35, duration: 2.2, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+
+    // =========================================================================
+    // 4. MECÂNICA DE CAMINHAR (APENAS FRENTE E TRÁS)
+    // =========================================================================
+    const MIN_Z = -85; // Limite final (fundo da galeria)
+    const MAX_Z = 5;   // Limite inicial (entrada da floresta)
+    let targetZ = MAX_Z;
+    let currentZ = MAX_Z;
+    const keys = { forward: false, backward: false };
+    const clampZ = (z) => Math.max(MIN_Z, Math.min(MAX_Z, z));
+
+    // Teclado (W / S / Setas)
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.forward = true;
+      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.backward = true;
+      if (e.key === 'Escape') closeModal();
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.forward = false;
+      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.backward = false;
+    });
+
+    // Scroll do Mouse (rodinha para baixo = andar para frente)
+    window.addEventListener('wheel', (e) => {
+      if (isModalOpen()) return;
+      targetZ = clampZ(targetZ - e.deltaY * 0.015);
+    }, { passive: true });
+
+    // Touch no Celular (arrastar para cima = andar para frente)
+    let touchStartY = 0;
+    window.addEventListener('touchstart', (e) => {
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (isModalOpen()) return;
+      const deltaY = touchStartY - e.touches[0].clientY;
+      touchStartY = e.touches[0].clientY;
+      targetZ = clampZ(targetZ - deltaY * 0.04);
+    }, { passive: true });
+
+    // =========================================================================
+    // 5. CLIQUE EM OBJETOS INTERATIVOS (RAYCASTER)
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    const modal = document.getElementById('inspect-modal');
+
+    function isModalOpen() { return modal.classList.contains('active'); }
+
+    function pickInteractive(clientX, clientY) {
+      mouse.x = (clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(interactiveMeshes);
+      return hits.length > 0 ? hits[0].object : null;
+    }
+
+    window.addEventListener('click', (e) => {
+      if (isModalOpen()) {
+        if (e.target === modal) closeModal(); // clique fora do card fecha
+        return;
+      }
+      const hit = pickInteractive(e.clientX, e.clientY);
+      if (hit) {
+        const data = hit.userData;
+        document.getElementById('modal-img').src = data.src;
+        document.getElementById('modal-title').innerText = data.title || '';
+        document.getElementById('modal-desc').innerText = data.desc || '';
+        modal.classList.add('active');
+      }
+    });
+
+    // Cursor de "mãozinha" ao passar sobre objetos clicáveis
+    window.addEventListener('mousemove', (e) => {
+      if (isModalOpen()) return;
+      document.body.style.cursor = pickInteractive(e.clientX, e.clientY) ? 'pointer' : 'default';
+    });
+
+    function closeModal() {
+      modal.classList.remove('active');
+    }
+
+    // =========================================================================
+    // 6. LOOP DE ANIMAÇÃO (60 FPS)
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      // Velocidade ao segurar teclas
+      const walkSpeed = 0.22;
+      if (!isModalOpen()) {
+        if (keys.forward) targetZ -= walkSpeed;
+        if (keys.backward) targetZ += walkSpeed;
+      }
+      targetZ = clampZ(targetZ);
+
+      // Suavização da caminhada (inércia)
+      const prevZ = currentZ;
+      currentZ += (targetZ - currentZ) * 0.08;
+      const velocity = Math.abs(currentZ - prevZ);
+
+      // Move câmera e aplica leve balanço de passos (head bobbing)
+      camera.position.z = currentZ;
+      camera.position.y = Math.sin(elapsed * 8) * Math.min(velocity * 0.6, 0.08);
+
+      // Animação dos vaga-lumes
+      fireflies.position.y = Math.sin(elapsed * 0.8) * 0.25;
+      fireflies.rotation.z = Math.sin(elapsed * 0.2) * 0.03;
+
+      // Animações individuais dos objetos (sway, float, pulse)
+      animatedMeshes.forEach((mesh, idx) => {
+        const type = mesh.userData.anim;
+        if (type === 'float') {
+          mesh.position.y = mesh.userData.y + Math.sin(elapsed * 1.8 + idx) * 0.15;
+        } else if (type === 'sway') {
+          mesh.rotation.z = Math.sin(elapsed * 1.4 + idx) * 0.04;
+        } else if (type === 'pulse') {
+          const s = 1 + Math.sin(elapsed * 2.5 + idx) * 0.04;
+          mesh.scale.set(s, s, 1);
+        }
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // Responsividade
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
