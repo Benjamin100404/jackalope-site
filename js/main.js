@@ -1,263 +1,249 @@
-import { ForestAudio } from "./audio.js";
-import { ForestScene } from "./forestScene.js";
-import { TRAIL_WAYPOINTS } from "./waypoints.js";
-
-const els = {
-  canvas: document.getElementById("webgl-canvas"),
-  loadingOverlay: document.getElementById("loading-overlay"),
-  entryScreen: document.getElementById("entry-screen"),
-  entryBg: document.querySelector(".entry-layer-bg"),
-  entryMid: document.querySelector(".entry-layer-mid"),
-  entryFg: document.querySelector(".entry-layer-fg"),
-  enterAudioBtn: document.getElementById("enter-with-audio-btn"),
-  enterSilentBtn: document.getElementById("enter-silent-btn"),
-  hudTop: document.getElementById("hud-top"),
-  hudBottom: document.getElementById("hud-bottom"),
-  callout: document.getElementById("waypoint-callout"),
-  calloutIndex: document.getElementById("callout-index"),
-  calloutZone: document.getElementById("callout-zone"),
-  calloutTitle: document.getElementById("callout-title"),
-  calloutExcerpt: document.getElementById("callout-excerpt"),
-  calloutInspectBtn: document.getElementById("callout-inspect-btn"),
-  fireflyBoostBtn: document.getElementById("firefly-boost-btn"),
-  audioToggleBtn: document.getElementById("audio-toggle-btn"),
-  audioIcon: document.getElementById("audio-icon"),
-  audioLabel: document.getElementById("audio-label"),
-  prevStopBtn: document.getElementById("prev-stop-btn"),
-  nextStopBtn: document.getElementById("next-stop-btn"),
-  progressFill: document.getElementById("progress-fill"),
-  progressStops: document.getElementById("progress-stops"),
-  loreModal: document.getElementById("lore-modal"),
-  modalBackdrop: document.getElementById("modal-backdrop"),
-  modalCloseBtn: document.getElementById("modal-close-btn"),
-  modalImage: document.getElementById("modal-image"),
-  modalCaption: document.getElementById("modal-caption"),
-  modalEyebrow: document.getElementById("modal-eyebrow"),
-  modalTitle: document.getElementById("modal-title"),
-  modalSubtitle: document.getElementById("modal-subtitle"),
-  modalBody: document.getElementById("modal-body"),
-  modalQuote: document.getElementById("modal-quote"),
-  modalPrevBtn: document.getElementById("modal-prev-btn"),
-  modalNextBtn: document.getElementById("modal-next-btn")
-};
-
-const state = {
-  entered: false,
-  progress: 0,
-  activeStopIndex: 0,
-  modalOpen: false,
-  modalIndex: 0,
-  fireflyBoost: false,
-  dragging: false,
-  lastPointer: { x: 0, y: 0 }
-};
-
-const audio = new ForestAudio();
-
-const forest = new ForestScene(els.canvas, TRAIL_WAYPOINTS, {
-  onReady: () => {
-    els.loadingOverlay.classList.add("hidden");
+const TOURS = {
+  pines: {
+    eyebrow: "[01] PAVILHÃO SUL · ABSTRAÇÃO",
+    title: "Pinheiros da Abstração",
+    body: "Entre troncos verticais e névoa esmeralda, camadas de cor se desdobram conforme o seu olhar percorre a profundidade da mata."
   },
-  onWaypointClick: (index) => {
-    if (!state.entered) return;
-    jumpToStop(index);
-    openModal(index);
+  oaks: {
+    eyebrow: "[02] ALAMEDA CENTRAL · CUBISMO",
+    title: "Carvalhos do Cubismo",
+    body: "Feixes de sol cortam as copas centenárias formando planos geométricos de luz dourada sobre o musgo antigo."
+  },
+  palms: {
+    eyebrow: "[03] JARDIM FINAL · SURREALISMO",
+    title: "Palmeiras do Surrealismo",
+    body: "Vaga-lumes flutuam em ritmo lento sobre a clareira, misturando memória botânica, reflexos na água e sonho."
   }
-});
+};
 
-function buildProgressStops() {
-  els.progressStops.innerHTML = "";
-  TRAIL_WAYPOINTS.forEach((wp, index) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "progress-stop";
-    btn.setAttribute("aria-label", `${wp.title} (${wp.zone})`);
-    btn.title = wp.title;
-    btn.addEventListener("click", () => jumpToStop(index));
-    els.progressStops.appendChild(btn);
-  });
-}
+class FireflyLayer {
+  constructor(canvas, count = 24) {
+    this.canvas = canvas;
+    if (!this.canvas) return;
+    this.ctx = canvas.getContext("2d");
+    this.count = count;
+    this.particles = [];
+    this.resize();
+    this.seed();
+  }
 
-function findNearestStop(progress) {
-  let bestIndex = 0;
-  let bestDist = Infinity;
-  TRAIL_WAYPOINTS.forEach((wp, idx) => {
-    const d = Math.abs(progress - wp.t);
-    if (d < bestDist) {
-      bestDist = d;
-      bestIndex = idx;
+  resize() {
+    if (!this.canvas) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.w = Math.max(1, rect.width);
+    this.h = Math.max(1, rect.height);
+    this.canvas.width = Math.floor(this.w * dpr);
+    this.canvas.height = Math.floor(this.h * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  seed() {
+    this.particles = Array.from({ length: this.count }, () => ({
+      x: Math.random() * this.w,
+      y: Math.random() * this.h,
+      vx: (Math.random() - 0.5) * 0.25,
+      vy: -0.08 - Math.random() * 0.22,
+      r: 1.1 + Math.random() * 1.9,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.02 + Math.random() * 0.03
+    }));
+  }
+
+  draw(time) {
+    if (!this.ctx) return;
+    this.ctx.clearRect(0, 0, this.w, this.h);
+
+    for (const p of this.particles) {
+      p.phase += p.speed;
+      p.x += p.vx + Math.sin(time * 0.0008 + p.phase) * 0.14;
+      p.y += p.vy;
+
+      if (p.y < -10) {
+        p.y = this.h + 10;
+        p.x = Math.random() * this.w;
+      }
+      if (p.x < -10) p.x = this.w + 10;
+      if (p.x > this.w + 10) p.x = -10;
+
+      const alpha = 0.25 + (Math.sin(p.phase) * 0.5 + 0.5) * 0.65;
+      const radius = p.r * 4.2;
+      const grad = this.ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius);
+      grad.addColorStop(0, `rgba(255, 244, 198, ${alpha})`);
+      grad.addColorStop(0.4, `rgba(244, 198, 92, ${alpha * 0.45})`);
+      grad.addColorStop(1, "rgba(244, 198, 92, 0)");
+
+      this.ctx.fillStyle = grad;
+      this.ctx.beginPath();
+      this.ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      this.ctx.fill();
     }
-  });
-  return bestIndex;
-}
-
-function updateHud() {
-  els.progressFill.style.width = `${(state.progress * 100).toFixed(1)}%`;
-
-  const nearest = findNearestStop(state.progress);
-  state.activeStopIndex = nearest;
-  const wp = TRAIL_WAYPOINTS[nearest];
-
-  els.calloutIndex.textContent = wp.indexLabel;
-  els.calloutZone.textContent = wp.zone;
-  els.calloutTitle.textContent = wp.title;
-  els.calloutExcerpt.textContent = wp.excerpt;
-
-  const stopBtns = els.progressStops.querySelectorAll(".progress-stop");
-  stopBtns.forEach((btn, idx) => {
-    btn.classList.toggle("active", idx === nearest);
-  });
-}
-
-function setTrailProgress(nextProgress) {
-  state.progress = Math.min(1, Math.max(0, nextProgress));
-  forest.setTargetProgress(state.progress);
-  updateHud();
-}
-
-function jumpToStop(index) {
-  const clamped = (index + TRAIL_WAYPOINTS.length) % TRAIL_WAYPOINTS.length;
-  setTrailProgress(TRAIL_WAYPOINTS[clamped].t);
-}
-
-function syncAudioUi(isPlaying) {
-  els.audioToggleBtn.setAttribute("aria-pressed", String(isPlaying));
-  els.audioIcon.classList.toggle("active", isPlaying);
-  els.audioLabel.textContent = isPlaying ? "Som: Ligado" : "Som: Desligado";
-}
-
-async function enterExperience(withAudio) {
-  if (state.entered) return;
-  state.entered = true;
-
-  if (withAudio) {
-    const ok = await audio.start();
-    syncAudioUi(ok);
-  } else {
-    syncAudioUi(false);
   }
-
-  els.entryScreen.classList.add("hidden");
-  els.hudTop.classList.remove("hidden");
-  els.hudBottom.classList.remove("hidden");
-  els.callout.classList.remove("hidden");
-  setTrailProgress(TRAIL_WAYPOINTS[0].t);
 }
 
-function renderModal(index) {
-  const clamped = (index + TRAIL_WAYPOINTS.length) % TRAIL_WAYPOINTS.length;
-  state.modalIndex = clamped;
-  const wp = TRAIL_WAYPOINTS[clamped];
-
-  els.modalImage.src = wp.image;
-  els.modalImage.alt = wp.title;
-  els.modalCaption.textContent = wp.caption;
-  els.modalEyebrow.textContent = `MARCO ${wp.indexLabel} · ${wp.zone.toUpperCase()}`;
-  els.modalTitle.textContent = wp.title;
-  els.modalSubtitle.textContent = wp.subtitle;
-  els.modalBody.innerHTML = wp.paragraphs.map((p) => `<p>${p}</p>`).join("");
-  els.modalQuote.textContent = wp.quote;
+function initReveals() {
+  const els = document.querySelectorAll(".reveal");
+  const obs = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+          obs.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.12 }
+  );
+  els.forEach((el) => obs.observe(el));
 }
 
-function openModal(index) {
-  state.modalOpen = true;
-  renderModal(index);
-  els.loreModal.classList.remove("hidden");
-}
+function initScrollParallax() {
+  const items = Array.from(document.querySelectorAll(".parallax-el"));
+  let ticking = false;
 
-function closeModal() {
-  state.modalOpen = false;
-  els.loreModal.classList.add("hidden");
-}
-
-function updateEntryParallax(nx, ny) {
-  if (state.entered) return;
-  els.entryBg.style.transform = `translate3d(${nx * -8}px, ${ny * -5}px, 0)`;
-  els.entryMid.style.transform = `translate3d(${nx * -18}px, ${ny * -10}px, 0)`;
-  els.entryFg.style.transform = `translate3d(${nx * -30}px, ${ny * -16}px, 0)`;
-}
-
-function bindEvents() {
-  els.enterAudioBtn.addEventListener("click", () => enterExperience(true));
-  els.enterSilentBtn.addEventListener("click", () => enterExperience(false));
-
-  els.audioToggleBtn.addEventListener("click", async () => {
-    const playing = await audio.toggle();
-    syncAudioUi(playing);
-  });
-
-  els.fireflyBoostBtn.addEventListener("click", () => {
-    state.fireflyBoost = !state.fireflyBoost;
-    forest.setFireflyBoost(state.fireflyBoost);
-    els.fireflyBoostBtn.setAttribute("aria-pressed", String(state.fireflyBoost));
-  });
-
-  els.prevStopBtn.addEventListener("click", () => jumpToStop(state.activeStopIndex - 1));
-  els.nextStopBtn.addEventListener("click", () => jumpToStop(state.activeStopIndex + 1));
-  els.calloutInspectBtn.addEventListener("click", () => openModal(state.activeStopIndex));
-
-  els.modalCloseBtn.addEventListener("click", closeModal);
-  els.modalBackdrop.addEventListener("click", closeModal);
-  els.modalPrevBtn.addEventListener("click", () => {
-    const next = (state.modalIndex - 1 + TRAIL_WAYPOINTS.length) % TRAIL_WAYPOINTS.length;
-    jumpToStop(next);
-    renderModal(next);
-  });
-  els.modalNextBtn.addEventListener("click", () => {
-    const next = (state.modalIndex + 1) % TRAIL_WAYPOINTS.length;
-    jumpToStop(next);
-    renderModal(next);
-  });
+  const update = () => {
+    const vh = window.innerHeight || 1;
+    items.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      const centerOffset = rect.top + rect.height / 2 - vh / 2;
+      const speed = parseFloat(el.dataset.speed || "0.05");
+      const shift = Math.max(-45, Math.min(45, centerOffset * speed * -0.5));
+      if (el.classList.contains("butterfly-left")) {
+        el.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0) rotate(22deg)`;
+      } else if (el.classList.contains("butterfly-right")) {
+        el.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0) rotate(-18deg) scaleX(-1)`;
+      } else {
+        el.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0)`;
+      }
+    });
+    ticking = false;
+  };
 
   window.addEventListener(
-    "wheel",
-    (ev) => {
-      if (!state.entered || state.modalOpen) return;
-      const delta = ev.deltaY * 0.00045;
-      setTrailProgress(state.progress + delta);
+    "scroll",
+    () => {
+      if (!ticking) {
+        requestAnimationFrame(update);
+        ticking = true;
+      }
     },
     { passive: true }
   );
+  update();
+}
 
-  window.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape" && state.modalOpen) {
-      closeModal();
-      return;
-    }
-    if (!state.entered || state.modalOpen) return;
+function initCanvasParticles() {
+  const layers = [
+    new FireflyLayer(document.getElementById("hero-fireflies"), 26),
+    new FireflyLayer(document.getElementById("philosophy-fireflies"), 24),
+    new FireflyLayer(document.getElementById("shards-glint"), 20),
+    new FireflyLayer(document.getElementById("tour-fireflies"), 34)
+  ];
 
-    if (ev.key === "ArrowUp" || ev.key === "ArrowRight" || ev.key === "w" || ev.key === "W") {
-      setTrailProgress(state.progress + 0.04);
-    } else if (ev.key === "ArrowDown" || ev.key === "ArrowLeft" || ev.key === "s" || ev.key === "S") {
-      setTrailProgress(state.progress - 0.04);
-    }
+  window.addEventListener("resize", () => {
+    layers.forEach((l) => l.resize());
   });
 
-  window.addEventListener("pointermove", (ev) => {
-    const nx = (ev.clientX / window.innerWidth) * 2 - 1;
-    const ny = -((ev.clientY / window.innerHeight) * 2 - 1);
+  const loop = (time) => {
+    layers.forEach((l) => l.draw(time));
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
 
-    updateEntryParallax(nx, ny);
-    if (!state.entered || state.modalOpen) return;
+  return layers[3];
+}
 
-    if (state.dragging) {
-      const dy = ev.clientY - state.lastPointer.y;
-      setTrailProgress(state.progress - dy * 0.0012);
-      state.lastPointer = { x: ev.clientX, y: ev.clientY };
-    }
-    forest.setLookOffset(nx * 0.65, ny * 0.45);
-  });
+function initInteractiveSecrets() {
+  const btn = document.getElementById("reveal-secret-btn");
+  const hint = document.getElementById("secret-hint");
+  const notes = [
+    "Nota do curador #07: Nos dias de neblina alta, os pigmentos dourados da moldura parecem respirar junto ao musgo.",
+    "Nota do curador #12: Cada borboleta nas exposições foi desenhada a partir de folhas reais da clareira.",
+    "Nota do curador #19: Diz a lenda que o Jackalope só aparece para quem percorre a trilha sem pressa."
+  ];
+  let idx = 0;
 
-  els.canvas.addEventListener("pointerdown", (ev) => {
-    state.dragging = true;
-    state.lastPointer = { x: ev.clientX, y: ev.clientY };
-  });
-
-  window.addEventListener("pointerup", () => {
-    state.dragging = false;
+  btn.addEventListener("click", () => {
+    hint.textContent = notes[idx % notes.length];
+    hint.classList.remove("hidden");
+    idx += 1;
   });
 }
 
-buildProgressStops();
-bindEvents();
-updateHud();
+function initModals(tourFireflies) {
+  const tourModal = document.getElementById("tour-modal");
+  const tourBackdrop = document.getElementById("tour-backdrop");
+  const tourClose = document.getElementById("tour-close");
+  const tourStage = document.getElementById("tour-stage");
+  const tourLayers = Array.from(tourStage.querySelectorAll(".tour-layer"));
+  const tourEyebrow = document.getElementById("tour-eyebrow");
+  const tourTitle = document.getElementById("tour-title");
+  const tourBody = document.getElementById("tour-body");
+
+  const closeTour = () => tourModal.classList.add("hidden");
+
+  document.querySelectorAll("[data-tour]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const data = TOURS[btn.dataset.tour];
+      if (!data) return;
+      tourEyebrow.textContent = data.eyebrow;
+      tourTitle.textContent = data.title;
+      tourBody.textContent = data.body;
+      tourModal.classList.remove("hidden");
+      requestAnimationFrame(() => tourFireflies.resize());
+    });
+  });
+
+  tourStage.addEventListener("pointermove", (ev) => {
+    const rect = tourStage.getBoundingClientRect();
+    const nx = (ev.clientX - rect.left) / rect.width - 0.5;
+    const ny = (ev.clientY - rect.top) / rect.height - 0.5;
+    tourLayers.forEach((layer) => {
+      const d = parseFloat(layer.dataset.tdepth || "0.04");
+      layer.style.transform = `translate3d(${(-nx * d * 240).toFixed(1)}px, ${(-ny * d * 180).toFixed(1)}px, 0) scale(1.06)`;
+    });
+  });
+
+  tourBackdrop.addEventListener("click", closeTour);
+  tourClose.addEventListener("click", closeTour);
+
+  // Modal de Ingressos / Contato
+  const ticketModal = document.getElementById("ticket-modal");
+  const ticketBackdrop = document.getElementById("ticket-backdrop");
+  const ticketClose = document.getElementById("ticket-close");
+  const ticketForm = document.getElementById("ticket-form");
+  const ticketStatus = document.getElementById("ticket-status");
+
+  const openTickets = () => {
+    ticketStatus.textContent = "";
+    ticketModal.classList.remove("hidden");
+  };
+  const closeTickets = () => ticketModal.classList.add("hidden");
+
+  document.getElementById("open-tickets-hero").addEventListener("click", openTickets);
+  document.getElementById("open-tickets-bottom").addEventListener("click", openTickets);
+  document.getElementById("open-contact-footer").addEventListener("click", openTickets);
+  ticketBackdrop.addEventListener("click", closeTickets);
+  ticketClose.addEventListener("click", closeTickets);
+
+  ticketForm.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const visitor = ticketForm.visitor.value.trim();
+    const session = ticketForm.session.value;
+    ticketStatus.textContent = `Reserva registrada para ${visitor} (${session}). Nos vemos na clareira!`;
+    ticketForm.reset();
+  });
+
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      closeTour();
+      closeTickets();
+    }
+  });
+}
+
+initReveals();
+initScrollParallax();
+const tourFireflies = initCanvasParticles();
+initInteractiveSecrets();
+initModals(tourFireflies);
