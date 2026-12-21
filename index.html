@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Jackalope · Art-Nature — Um lugar onde a arte encontra a natureza. Exposição imersiva em meio à floresta." />
-  <title>Jackalope · Um Lugar Onde a Arte Encontra a Natureza</title>
+  <meta name="description" content="Jackalope · Galeria Editorial — Molduras barrocas adaptadas à proporção exata de cada obra, preservando 100% da qualidade original." />
+  <title>Jackalope · Galeria em Molduras Sob Medida</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -24,53 +24,77 @@
   </header>
 
   <main>
-    <!-- 1. HERO -->
+    <!-- 1. HERO (Obra 01: 1200x1056) -->
     <section id="hero" class="hero-section">
       <div class="hero-stage">
         <p class="hero-side-note left-note reveal">
-          Embarque em uma jornada que transforma a sua percepção da arte e do mundo ao seu redor.
+          Cada obra preserva suas dimensões e nitidez originais, com moldura esculpida exatamente para o seu formato.
         </p>
 
-        <div class="hero-frame-wrap parallax-el" data-speed="0.06">
-          <img
-            src="./assets/editorial/frame-hero.png"
-            alt="Moldura barroca dourada com musgo revelando uma clareira iluminada na floresta"
-            class="hero-frame-img"
-          />
-          <canvas id="hero-fireflies" class="frame-particles" aria-hidden="true"></canvas>
+        <div class="hero-frame-wrap parallax-el" data-speed="0.04">
+          <figure
+            class="molded-frame frame-hero artwork-trigger"
+            style="--native-w: 1200px; --display-w: 500px; --u: clamp(0.20px, 0.032vw, 0.34px);"
+            data-art="hunger"
+            tabindex="0"
+            role="button"
+            aria-label="Ampliar obra 01: Hunger (1200 por 1056 pixels)"
+          >
+            <div class="artwork-viewport">
+              <img
+                src="./assets/gallery/art-01-hunger.jpg"
+                width="1200"
+                height="1056"
+                alt="Ilustração Hunger com dois personagens frente a frente, coração ao centro, galhadas e flores vermelhas"
+                class="artwork-img"
+              />
+            </div>
+          </figure>
         </div>
 
         <p class="hero-side-note right-note reveal">
-          Descubra um mistério vivo na floresta, remodelando a arte e abrindo novos horizontes sensoriais.
+          Acervo autoral apresentado sem cortes, sem distorções e sem perda de qualidade em nenhum pixel.
         </p>
 
-        <h1 class="hero-display reveal" aria-label="Jackalope Art Nature">
-          <span class="calli-cap">J</span><span class="serif-word">ackalope</span><span class="dash-sep">–</span><span class="calli-cap">N</span><span class="serif-word">ature</span>
+        <h1 class="hero-display reveal" aria-label="Jackalope Nature">
+          <span class="calli-cap">J</span><span class="serif-word">ackalope</span><span class="dash-sep">–</span><span class="calli-cap">G</span><span class="serif-word">aleria</span>
         </h1>
       </div>
 
       <div class="ornament-divider reveal">
         <span class="line"><i class="dot"></i></span>
-        <p class="divider-caption">UM LUGAR ONDE A ARTE ENCONTRA A NATUREZA</p>
+        <p class="divider-caption">UM LUGAR ONDE A ARTE ENCONTRA A MOLDURA PERFEITA</p>
         <span class="line"><i class="dot"></i></span>
       </div>
 
       <div class="hero-cta-wrap reveal">
-        <button id="open-tickets-hero" class="pill-btn" type="button">
-          Garantir Ingresso
-        </button>
+        <a href="#exposicoes" class="pill-btn">
+          Explorar Acervo Completo
+        </a>
       </div>
     </section>
 
-    <!-- 2. NOSSA FILOSOFIA -->
+    <!-- 2. NOSSA FILOSOFIA (Obra 05: 547x680) -->
     <section id="filosofia" class="philosophy-section">
-      <div class="philosophy-left parallax-el" data-speed="0.05">
-        <img
-          src="./assets/editorial/frame-philosophy.png"
-          alt="Avenida de árvores antigas iluminadas por vaga-lumes dentro de uma moldura barroca dourada"
-          class="philosophy-frame-img"
-        />
-        <canvas id="philosophy-fireflies" class="frame-particles" aria-hidden="true"></canvas>
+      <div class="philosophy-left parallax-el" data-speed="0.04">
+        <figure
+          class="molded-frame artwork-trigger"
+          style="--native-w: 547px; --display-w: 440px; --u: clamp(0.19px, 0.030vw, 0.31px);"
+          data-art="seraph"
+          tabindex="0"
+          role="button"
+          aria-label="Ampliar obra: Seraph & Rosary (547 por 680 pixels)"
+        >
+          <div class="artwork-viewport">
+            <img
+              src="./assets/gallery/art-05-seraph.jpg"
+              width="547"
+              height="680"
+              alt="Ilustração em tons quentes de figura alada, pêssego, terço e penas brancas"
+              class="artwork-img"
+            />
+          </div>
+        </figure>
       </div>
 
       <div class="philosophy-right">
@@ -79,7 +103,7 @@
             <span class="row-top">
               <span class="calli-cap lg">N</span><span class="serif-word">ossa</span>
               <span class="inline-sub">
-                SOMOS UM ESPAÇO ÚNICO ONDE A HISTÓRIA DA ARTE SE FUNDE À BELEZA NATURAL.
+                CADA MOLDURA SE AJUSTA EXATAMENTE À PROPORÇÃO NATIVA DA OBRA, SEM CORTES NEM RECOMPRESSÃO.
               </span>
             </span>
             <span class="row-bottom">
@@ -90,36 +114,33 @@
 
         <div class="staggered-prose">
           <p class="prose-block step-1 reveal">
-            Caminhe por um pavilhão virtual e sensorial onde você não apenas admira obras-primas,
-            mas faz parte delas — atravessando árvores reais sob o céu aberto da mata.
+            Em galerias comuns, ilustrações verticais, quadradas e panorâmicas são forçadas em caixas rígidas que cortam bordas ou esticam traços.
           </p>
           <p class="prose-block step-2 reveal">
-            Mergulhe em um universo encantado no qual arte e natureza se entrelaçam para criar
-            uma experiência inesquecível de contemplação e descoberta.
+            Aqui, a moldura barroca em ouro antigo é construída em arquitetura 9-slice de alta precisão: os quatro cantos mantêm sua escala ornamental intacta enquanto as hastes acompanham milimetricamente a largura e a altura originais da tela.
           </p>
           <p class="prose-block step-3 reveal">
-            Explore o impacto profundo da cor e da luz tecidas à floresta, formando uma
-            tapeçaria viva para todos os sentidos.
-          </p>
-          <p class="prose-block step-4 reveal">
-            Bem-vindo à Jackalope Nature, onde cada instante da trilha se torna uma obra de arte.
+            Todos os arquivos são servidos com integridade binária idêntica ao original enviado — sem redimensionamento destrutivo e sem ultrapassar a resolução nativa.
           </p>
 
           <div class="prose-action step-4 reveal">
             <a href="#exposicoes" class="pill-btn">
-              Saiba Mais <span aria-hidden="true">→</span>
+              Ver Obras em Quadro <span aria-hidden="true">→</span>
             </a>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 3. EXPOSIÇÕES -->
+    <!-- 3. EXPOSIÇÕES — ACERVO EM MOLDURAS SOB MEDIDA (Obras 02, 03, 04, 06) -->
     <section id="exposicoes" class="expositions-section">
       <div class="expositions-header reveal">
         <h2 class="display-center">
           <span class="calli-cap xl">E</span><span class="serif-word">xposições</span>
         </h2>
+        <p class="section-sub">
+          Quatro formatos distintos — de panorâmico a retrato — cada qual com sua moldura moldada sob medida.
+        </p>
       </div>
 
       <img
@@ -127,53 +148,140 @@
         alt=""
         aria-hidden="true"
         class="butterfly butterfly-left parallax-el"
-        data-speed="0.09"
+        data-speed="0.08"
       />
       <img
         src="./assets/editorial/butterfly-leaves.png"
         alt=""
         aria-hidden="true"
         class="butterfly butterfly-right parallax-el"
-        data-speed="0.12"
+        data-speed="0.10"
       />
 
-      <div class="expositions-list">
-        <article class="expo-item expo-1 reveal">
-          <h3 class="expo-title">[01] Pinheiros da Abstração</h3>
-          <p class="expo-desc">
-            Aventure-se por um espaço abstracionista onde cada clareira revela o mundo interior
-            das formas, da neblina e do silêncio.
-          </p>
-          <button class="pill-btn" type="button" data-tour="pines">
-            Tour 3D <span aria-hidden="true">→</span>
-          </button>
+      <div class="gallery-wall">
+        <!-- Quadro 01 do Acervo: 1200x960 (Paisagem 1.25:1) -->
+        <article class="gallery-piece piece-wide reveal">
+          <figure
+            class="molded-frame artwork-trigger"
+            style="--native-w: 1200px; --display-w: 620px; --u: clamp(0.18px, 0.028vw, 0.30px);"
+            data-art="sweetDream"
+            tabindex="0"
+            role="button"
+            aria-label="Ampliar obra: Sweet Dream (1200 por 960 pixels)"
+          >
+            <div class="artwork-viewport">
+              <img
+                src="./assets/gallery/art-02-sweet-dream.jpg"
+                width="1200"
+                height="960"
+                alt="Ilustração editorial Sweet Dream — A Collection by Anakt"
+                class="artwork-img"
+                loading="lazy"
+              />
+            </div>
+          </figure>
+          <div class="piece-meta">
+            <h3 class="expo-title">[01] Sweet Dream · Anakt</h3>
+            <p class="expo-spec">Formato Paisagem · 1200 × 960 px</p>
+            <button class="pill-btn" type="button" data-art="sweetDream">
+              Inspecionar 1:1 <span aria-hidden="true">→</span>
+            </button>
+          </div>
         </article>
 
-        <article class="expo-item expo-2 reveal">
-          <h3 class="expo-title">[02] Carvalhos do Cubismo</h3>
-          <p class="expo-desc">
-            Percorra uma alameda de carvalhos seculares onde luz, sombra e copa se desdobram
-            como planos geométricos em perspectiva.
-          </p>
-          <button class="pill-btn" type="button" data-tour="oaks">
-            Tour 3D <span aria-hidden="true">→</span>
-          </button>
+        <!-- Quadro 02 do Acervo: 638x680 (Quase quadrado 0.938) -->
+        <article class="gallery-piece reveal">
+          <figure
+            class="molded-frame artwork-trigger"
+            style="--native-w: 638px; --display-w: 410px; --u: clamp(0.17px, 0.025vw, 0.27px);"
+            data-art="chomp"
+            tabindex="0"
+            role="button"
+            aria-label="Ampliar obra: Chomp! (638 por 680 pixels)"
+          >
+            <div class="artwork-viewport">
+              <img
+                src="./assets/gallery/art-03-chomp.jpg"
+                width="638"
+                height="680"
+                alt="Ilustração Chomp! com dois personagens, capuz escuro e laço vermelho"
+                class="artwork-img"
+                loading="lazy"
+              />
+            </div>
+          </figure>
+          <div class="piece-meta">
+            <h3 class="expo-title">[02] Chomp!</h3>
+            <p class="expo-spec">Formato Retrato Curto · 638 × 680 px</p>
+            <button class="pill-btn" type="button" data-art="chomp">
+              Inspecionar 1:1 <span aria-hidden="true">→</span>
+            </button>
+          </div>
         </article>
 
-        <article class="expo-item expo-3 reveal">
-          <h3 class="expo-title">[03] Palmeiras do Surrealismo</h3>
-          <p class="expo-desc">
-            Conclua a travessia em um jardim surrealista onde as fronteiras entre o sonho e a
-            floresta iluminada se dissolvem por completo.
-          </p>
-          <button class="pill-btn" type="button" data-tour="palms">
-            Tour 3D <span aria-hidden="true">→</span>
-          </button>
+        <!-- Quadro 03 do Acervo: 604x680 (Retrato 0.888) -->
+        <article class="gallery-piece reveal">
+          <figure
+            class="molded-frame artwork-trigger"
+            style="--native-w: 604px; --display-w: 390px; --u: clamp(0.17px, 0.025vw, 0.27px);"
+            data-art="pomegranate"
+            tabindex="0"
+            role="button"
+            aria-label="Ampliar obra: Romã & Morangos (604 por 680 pixels)"
+          >
+            <div class="artwork-viewport">
+              <img
+                src="./assets/gallery/art-04-pomegranate.jpg"
+                width="604"
+                height="680"
+                alt="Ilustração com personagem de cabelo turquesa, luvas rosa, romã e morangos"
+                class="artwork-img"
+                loading="lazy"
+              />
+            </div>
+          </figure>
+          <div class="piece-meta">
+            <h3 class="expo-title">[03] Romã &amp; Morangos</h3>
+            <p class="expo-spec">Formato Retrato · 604 × 680 px</p>
+            <button class="pill-btn" type="button" data-art="pomegranate">
+              Inspecionar 1:1 <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- Quadro 04 do Acervo: 544x680 (Retrato 4:5 = 0.800) -->
+        <article class="gallery-piece reveal">
+          <figure
+            class="molded-frame artwork-trigger"
+            style="--native-w: 544px; --display-w: 370px; --u: clamp(0.17px, 0.025vw, 0.27px);"
+            data-art="winter"
+            tabindex="0"
+            role="button"
+            aria-label="Ampliar obra: Dança na Neve (544 por 680 pixels)"
+          >
+            <div class="artwork-viewport">
+              <img
+                src="./assets/gallery/art-06-winter.jpg"
+                width="544"
+                height="680"
+                alt="Casal dançando sob a neve diante de árvore iluminada"
+                class="artwork-img"
+                loading="lazy"
+              />
+            </div>
+          </figure>
+          <div class="piece-meta">
+            <h3 class="expo-title">[04] Dança na Neve</h3>
+            <p class="expo-spec">Formato 4:5 · 544 × 680 px</p>
+            <button class="pill-btn" type="button" data-art="winter">
+              Inspecionar 1:1 <span aria-hidden="true">→</span>
+            </button>
+          </div>
         </article>
       </div>
     </section>
 
-    <!-- 4. ELEMENTOS INTERATIVOS -->
+    <!-- 4. ELEMENTOS INTERATIVOS (Obra 07: 429x680 — retrato vertical estreito!) -->
     <section id="interatividade" class="interactive-section">
       <div class="interactive-header reveal">
         <h2 class="display-stacked right-aligned">
@@ -187,37 +295,44 @@
       </div>
 
       <div class="interactive-grid">
-        <div class="shards-wrap parallax-el" data-speed="0.06">
-          <img
-            src="./assets/editorial/frame-shards.png"
-            alt="Moldura barroca com fragmentos espelhados flutuando em meio à neblina da floresta"
-            class="shards-frame-img"
-          />
-          <canvas id="shards-glint" class="frame-particles" aria-hidden="true"></canvas>
+        <div class="shards-wrap parallax-el" data-speed="0.04">
+          <figure
+            class="molded-frame artwork-trigger"
+            style="--native-w: 429px; --display-w: 360px; --u: clamp(0.18px, 0.026vw, 0.28px);"
+            data-art="chalice"
+            tabindex="0"
+            role="button"
+            aria-label="Ampliar obra: Two Sons, One Hunger (429 por 680 pixels)"
+          >
+            <div class="artwork-viewport">
+              <img
+                src="./assets/gallery/art-07-chalice.jpg"
+                width="429"
+                height="680"
+                alt="Mão enluvada segurando taça carmesim com a inscrição Two sons, One hunger"
+                class="artwork-img"
+                loading="lazy"
+              />
+            </div>
+          </figure>
         </div>
 
         <div class="interactive-notes">
           <article class="note-row reveal">
-            <h3 class="note-label">[Fragmentos do Tempo]</h3>
+            <h3 class="note-label">[Moldagem 9-Slice]</h3>
             <p class="note-copy">
-              Estilhaços de diferentes épocas — objetos cotidianos, anotações, cartas e vestígios
-              botânicos — estão espalhados pelo percurso para aprofundar o olhar sobre cada obra
-              representada. Colete esses fragmentos ao longo da visita e descubra as histórias
-              silenciosas guardadas pela mata.
+              Observe esta obra vertical (<strong>429 × 680 px</strong>): mesmo com proporção alongada (0,63:1), os quatro cantos barrocos permanecem em escala exata 1:1 e o friso dourado estende-se pelas laterais sem esticar ou deformar um único detalhe.
             </p>
           </article>
 
           <article class="note-row reveal">
-            <h3 class="note-label">[Pistas da Curadoria]</h3>
+            <h3 class="note-label">[Qualidade Original 1:1]</h3>
             <p class="note-copy">
-              Visitantes atentos encontram sinais secretos deixados pelos curadores entre as
-              folhagens: curiosidades sobre os pigmentos, detalhes ocultos nas molduras e uma
-              passagem interativa para deixar sua própria marca neste mundo entre arte e natureza.
+              Clique em qualquer quadro da página para abrir o visor museológico em escala real, exibindo o arquivo original intacto e as medidas exatas em pixels.
             </p>
-            <button id="reveal-secret-btn" class="text-link" type="button">
-              Revelar pista escondida ✦
+            <button class="text-link" type="button" data-art="chalice">
+              Inspecionar obra em tamanho original ✦
             </button>
-            <p id="secret-hint" class="secret-hint hidden"></p>
           </article>
         </div>
       </div>
@@ -230,7 +345,7 @@
       <span class="line"><i class="dot"></i></span>
     </div>
 
-    <!-- 5. MERGULHE NA REALIDADE -->
+    <!-- 5. MERGULHE NA REALIDADE (Moldura Botânica Aberta) -->
     <section id="imersao" class="immerse-section">
       <div class="open-frame-stage reveal">
         <img
@@ -248,14 +363,13 @@
             </span>
           </h2>
           <p class="immerse-desc">
-            Crie seu próprio roteiro pela floresta, explore com calma, inspire-se e descubra um
-            território vivo onde cada elemento narra sua própria história.
+            Todas as sete obras únicas do acervo foram emolduradas sob medida, preservando cada traço, cor e resolução original.
           </p>
         </div>
       </div>
 
       <p class="closing-quote reveal">
-        <span class="calli-cap quote-cap">B</span>em-vindo a uma jornada que vai transformar a sua percepção da arte e do mundo ao seu redor!
+        <span class="calli-cap quote-cap">B</span>em-vindo a uma galeria onde cada moldura nasce da própria medida da obra!
       </p>
 
       <div class="closing-cta reveal">
@@ -276,42 +390,44 @@
     </nav>
 
     <div class="footer-logo">
-      <span class="calli-cap sm">J</span><span class="serif-word">ackalope</span><span class="dash-sep">–</span><span class="calli-cap sm">N</span><span class="serif-word">ature</span>
+      <span class="calli-cap sm">J</span><span class="serif-word">ackalope</span><span class="dash-sep">–</span><span class="calli-cap sm">G</span><span class="serif-word">aleria</span>
     </div>
 
     <div class="footer-bottom">
       <div class="footer-meta-links">
         <a href="https://github.com/Benjamin100404/jackalope-site" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="#interatividade">Privacidade</a>
+        <a href="#filosofia">Especificações</a>
         <button id="open-contact-footer" class="footer-link-btn" type="button">Contato</button>
       </div>
       <p class="footer-copy">2026 · Todos os direitos reservados</p>
     </div>
   </footer>
 
-  <!-- MODAL DE TOUR 3D / PARALLAX DAS EXPOSIÇÕES -->
-  <div id="tour-modal" class="editorial-modal hidden" role="dialog" aria-modal="true" aria-labelledby="tour-title">
-    <div id="tour-backdrop" class="modal-backdrop"></div>
-    <article class="modal-sheet tour-sheet">
-      <button id="tour-close" class="modal-close" type="button" aria-label="Fechar tour">✕</button>
+  <!-- LIGHTBOX 1:1 COM MOLDURA MOLDADA -->
+  <div id="lightbox-modal" class="editorial-modal hidden" role="dialog" aria-modal="true" aria-labelledby="lb-title">
+    <div id="lb-backdrop" class="modal-backdrop"></div>
+    <article class="modal-sheet lightbox-sheet">
+      <button id="lb-close" class="modal-close" type="button" aria-label="Fechar visor">✕</button>
 
-      <div id="tour-stage" class="tour-stage">
-        <img src="./bg.png" alt="" class="tour-layer" data-tdepth="0.02" />
-        <img src="./midground.png" alt="" class="tour-layer" data-tdepth="0.05" />
-        <img src="./foreground.png" alt="" class="tour-layer" data-tdepth="0.09" />
-        <canvas id="tour-fireflies" class="frame-particles"></canvas>
+      <div class="lightbox-frame-stage">
+        <figure id="lb-frame" class="molded-frame" style="--native-w: 1200px; --display-w: 1200px; --u: clamp(0.18px, 0.028vw, 0.30px);">
+          <div class="artwork-viewport">
+            <img id="lb-img" src="./assets/gallery/art-01-hunger.jpg" width="1200" height="1056" alt="" class="artwork-img lightbox-img" />
+          </div>
+        </figure>
       </div>
 
-      <div class="tour-info">
-        <p id="tour-eyebrow" class="note-label"></p>
-        <h3 id="tour-title" class="tour-heading"></h3>
-        <p id="tour-body" class="tour-desc"></p>
-        <p class="tour-hint">Mova o cursor sobre a janela para explorar a profundidade da mata.</p>
+      <div class="lightbox-caption">
+        <div>
+          <p id="lb-eyebrow" class="note-label"></p>
+          <h3 id="lb-title" class="tour-heading"></h3>
+        </div>
+        <p id="lb-specs" class="expo-spec"></p>
       </div>
     </article>
   </div>
 
-  <!-- MODAL DE INGRESSO / CONTATO -->
+  <!-- MODAL DE RESERVA / CONTATO -->
   <div id="ticket-modal" class="editorial-modal hidden" role="dialog" aria-modal="true" aria-labelledby="ticket-title">
     <div id="ticket-backdrop" class="modal-backdrop"></div>
     <article class="modal-sheet ticket-sheet">
@@ -319,7 +435,7 @@
       <p class="note-label">[PASSE SENSORIAL · TEMPORADA 2026]</p>
       <h3 id="ticket-title" class="tour-heading">Reserve sua Entrada</h3>
       <p class="tour-desc">
-        Escolha o horário de visitação para percorrer os pavilhões da Jackalope Nature entre os feixes de luz da clareira.
+        Escolha o horário de visitação para percorrer os pavilhões da Galeria Jackalope.
       </p>
 
       <form id="ticket-form" class="ticket-form">

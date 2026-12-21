@@ -1,85 +1,61 @@
-const TOURS = {
-  pines: {
-    eyebrow: "[01] PAVILHÃO SUL · ABSTRAÇÃO",
-    title: "Pinheiros da Abstração",
-    body: "Entre troncos verticais e névoa esmeralda, camadas de cor se desdobram conforme o seu olhar percorre a profundidade da mata."
+const ARTWORKS = {
+  hunger: {
+    eyebrow: "[DESTAQUE PRINCIPAL · 01]",
+    title: "Hunger",
+    src: "./assets/gallery/art-01-hunger.jpg",
+    width: 1200,
+    height: 1056,
+    ratioText: "1.14 : 1 (Paisagem)"
   },
-  oaks: {
-    eyebrow: "[02] ALAMEDA CENTRAL · CUBISMO",
-    title: "Carvalhos do Cubismo",
-    body: "Feixes de sol cortam as copas centenárias formando planos geométricos de luz dourada sobre o musgo antigo."
+  sweetDream: {
+    eyebrow: "[ACERVO · 02]",
+    title: "Sweet Dream · Anakt",
+    src: "./assets/gallery/art-02-sweet-dream.jpg",
+    width: 1200,
+    height: 960,
+    ratioText: "5 : 4 (Paisagem)"
   },
-  palms: {
-    eyebrow: "[03] JARDIM FINAL · SURREALISMO",
-    title: "Palmeiras do Surrealismo",
-    body: "Vaga-lumes flutuam em ritmo lento sobre a clareira, misturando memória botânica, reflexos na água e sonho."
+  chomp: {
+    eyebrow: "[ACERVO · 03]",
+    title: "Chomp!",
+    src: "./assets/gallery/art-03-chomp.jpg",
+    width: 638,
+    height: 680,
+    ratioText: "0.94 : 1 (Retrato Curto)"
+  },
+  pomegranate: {
+    eyebrow: "[ACERVO · 04]",
+    title: "Romã & Morangos",
+    src: "./assets/gallery/art-04-pomegranate.jpg",
+    width: 604,
+    height: 680,
+    ratioText: "0.89 : 1 (Retrato)"
+  },
+  seraph: {
+    eyebrow: "[FILOSOFIA · 05]",
+    title: "Seraph & Rosary",
+    src: "./assets/gallery/art-05-seraph.jpg",
+    width: 547,
+    height: 680,
+    ratioText: "0.80 : 1 (Retrato)"
+  },
+  winter: {
+    eyebrow: "[ACERVO · 06]",
+    title: "Dança na Neve",
+    src: "./assets/gallery/art-06-winter.jpg",
+    width: 544,
+    height: 680,
+    ratioText: "4 : 5 (Retrato)"
+  },
+  chalice: {
+    eyebrow: "[ELEMENTO INTERATIVO · 07]",
+    title: "Two Sons, One Hunger",
+    src: "./assets/gallery/art-07-chalice.jpg",
+    width: 429,
+    height: 680,
+    ratioText: "0.63 : 1 (Retrato Vertical)"
   }
 };
-
-class FireflyLayer {
-  constructor(canvas, count = 24) {
-    this.canvas = canvas;
-    if (!this.canvas) return;
-    this.ctx = canvas.getContext("2d");
-    this.count = count;
-    this.particles = [];
-    this.resize();
-    this.seed();
-  }
-
-  resize() {
-    if (!this.canvas) return;
-    const rect = this.canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.w = Math.max(1, rect.width);
-    this.h = Math.max(1, rect.height);
-    this.canvas.width = Math.floor(this.w * dpr);
-    this.canvas.height = Math.floor(this.h * dpr);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  seed() {
-    this.particles = Array.from({ length: this.count }, () => ({
-      x: Math.random() * this.w,
-      y: Math.random() * this.h,
-      vx: (Math.random() - 0.5) * 0.25,
-      vy: -0.08 - Math.random() * 0.22,
-      r: 1.1 + Math.random() * 1.9,
-      phase: Math.random() * Math.PI * 2,
-      speed: 0.02 + Math.random() * 0.03
-    }));
-  }
-
-  draw(time) {
-    if (!this.ctx) return;
-    this.ctx.clearRect(0, 0, this.w, this.h);
-
-    for (const p of this.particles) {
-      p.phase += p.speed;
-      p.x += p.vx + Math.sin(time * 0.0008 + p.phase) * 0.14;
-      p.y += p.vy;
-
-      if (p.y < -10) {
-        p.y = this.h + 10;
-        p.x = Math.random() * this.w;
-      }
-      if (p.x < -10) p.x = this.w + 10;
-      if (p.x > this.w + 10) p.x = -10;
-
-      const alpha = 0.25 + (Math.sin(p.phase) * 0.5 + 0.5) * 0.65;
-      const radius = p.r * 4.2;
-      const grad = this.ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius);
-      grad.addColorStop(0, `rgba(255, 244, 198, ${alpha})`);
-      grad.addColorStop(0.4, `rgba(244, 198, 92, ${alpha * 0.45})`);
-      grad.addColorStop(1, "rgba(244, 198, 92, 0)");
-
-      this.ctx.fillStyle = grad;
-      this.ctx.beginPath();
-      this.ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
-      this.ctx.fill();
-    }
-  }
-}
 
 function initReveals() {
   const els = document.querySelectorAll(".reveal");
@@ -92,7 +68,7 @@ function initReveals() {
         }
       });
     },
-    { threshold: 0.12 }
+    { threshold: 0.1 }
   );
   els.forEach((el) => obs.observe(el));
 }
@@ -106,8 +82,8 @@ function initScrollParallax() {
     items.forEach((el) => {
       const rect = el.getBoundingClientRect();
       const centerOffset = rect.top + rect.height / 2 - vh / 2;
-      const speed = parseFloat(el.dataset.speed || "0.05");
-      const shift = Math.max(-45, Math.min(45, centerOffset * speed * -0.5));
+      const speed = parseFloat(el.dataset.speed || "0.04");
+      const shift = Math.max(-36, Math.min(36, centerOffset * speed * -0.45));
       if (el.classList.contains("butterfly-left")) {
         el.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0) rotate(22deg)`;
       } else if (el.classList.contains("butterfly-right")) {
@@ -132,118 +108,86 @@ function initScrollParallax() {
   update();
 }
 
-function initCanvasParticles() {
-  const layers = [
-    new FireflyLayer(document.getElementById("hero-fireflies"), 26),
-    new FireflyLayer(document.getElementById("philosophy-fireflies"), 24),
-    new FireflyLayer(document.getElementById("shards-glint"), 20),
-    new FireflyLayer(document.getElementById("tour-fireflies"), 34)
-  ];
+function initLightbox() {
+  const modal = document.getElementById("lightbox-modal");
+  const backdrop = document.getElementById("lb-backdrop");
+  const closeBtn = document.getElementById("lb-close");
+  const frame = document.getElementById("lb-frame");
+  const img = document.getElementById("lb-img");
+  const eyebrow = document.getElementById("lb-eyebrow");
+  const title = document.getElementById("lb-title");
+  const specs = document.getElementById("lb-specs");
 
-  window.addEventListener("resize", () => {
-    layers.forEach((l) => l.resize());
-  });
+  const openArtwork = (key) => {
+    const art = ARTWORKS[key];
+    if (!art) return;
 
-  const loop = (time) => {
-    layers.forEach((l) => l.draw(time));
-    requestAnimationFrame(loop);
+    frame.style.setProperty("--native-w", `${art.width}px`);
+    frame.style.setProperty("--display-w", `${art.width}px`);
+    img.src = art.src;
+    img.width = art.width;
+    img.height = art.height;
+    img.alt = art.title;
+
+    eyebrow.textContent = art.eyebrow;
+    title.textContent = art.title;
+    specs.textContent = `Resolução original intacta: ${art.width} × ${art.height} px · Proporção ${art.ratioText}`;
+
+    modal.classList.remove("hidden");
   };
-  requestAnimationFrame(loop);
 
-  return layers[3];
-}
+  const close = () => modal.classList.add("hidden");
 
-function initInteractiveSecrets() {
-  const btn = document.getElementById("reveal-secret-btn");
-  const hint = document.getElementById("secret-hint");
-  const notes = [
-    "Nota do curador #07: Nos dias de neblina alta, os pigmentos dourados da moldura parecem respirar junto ao musgo.",
-    "Nota do curador #12: Cada borboleta nas exposições foi desenhada a partir de folhas reais da clareira.",
-    "Nota do curador #19: Diz a lenda que o Jackalope só aparece para quem percorre a trilha sem pressa."
-  ];
-  let idx = 0;
-
-  btn.addEventListener("click", () => {
-    hint.textContent = notes[idx % notes.length];
-    hint.classList.remove("hidden");
-    idx += 1;
-  });
-}
-
-function initModals(tourFireflies) {
-  const tourModal = document.getElementById("tour-modal");
-  const tourBackdrop = document.getElementById("tour-backdrop");
-  const tourClose = document.getElementById("tour-close");
-  const tourStage = document.getElementById("tour-stage");
-  const tourLayers = Array.from(tourStage.querySelectorAll(".tour-layer"));
-  const tourEyebrow = document.getElementById("tour-eyebrow");
-  const tourTitle = document.getElementById("tour-title");
-  const tourBody = document.getElementById("tour-body");
-
-  const closeTour = () => tourModal.classList.add("hidden");
-
-  document.querySelectorAll("[data-tour]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const data = TOURS[btn.dataset.tour];
-      if (!data) return;
-      tourEyebrow.textContent = data.eyebrow;
-      tourTitle.textContent = data.title;
-      tourBody.textContent = data.body;
-      tourModal.classList.remove("hidden");
-      requestAnimationFrame(() => tourFireflies.resize());
+  document.querySelectorAll("[data-art]").forEach((el) => {
+    el.addEventListener("click", () => openArtwork(el.dataset.art));
+    el.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        openArtwork(el.dataset.art);
+      }
     });
   });
 
-  tourStage.addEventListener("pointermove", (ev) => {
-    const rect = tourStage.getBoundingClientRect();
-    const nx = (ev.clientX - rect.left) / rect.width - 0.5;
-    const ny = (ev.clientY - rect.top) / rect.height - 0.5;
-    tourLayers.forEach((layer) => {
-      const d = parseFloat(layer.dataset.tdepth || "0.04");
-      layer.style.transform = `translate3d(${(-nx * d * 240).toFixed(1)}px, ${(-ny * d * 180).toFixed(1)}px, 0) scale(1.06)`;
-    });
-  });
+  backdrop.addEventListener("click", close);
+  closeBtn.addEventListener("click", close);
+  return close;
+}
 
-  tourBackdrop.addEventListener("click", closeTour);
-  tourClose.addEventListener("click", closeTour);
+function initTicketModal(closeLightbox) {
+  const modal = document.getElementById("ticket-modal");
+  const backdrop = document.getElementById("ticket-backdrop");
+  const closeBtn = document.getElementById("ticket-close");
+  const form = document.getElementById("ticket-form");
+  const status = document.getElementById("ticket-status");
 
-  // Modal de Ingressos / Contato
-  const ticketModal = document.getElementById("ticket-modal");
-  const ticketBackdrop = document.getElementById("ticket-backdrop");
-  const ticketClose = document.getElementById("ticket-close");
-  const ticketForm = document.getElementById("ticket-form");
-  const ticketStatus = document.getElementById("ticket-status");
-
-  const openTickets = () => {
-    ticketStatus.textContent = "";
-    ticketModal.classList.remove("hidden");
+  const open = () => {
+    status.textContent = "";
+    modal.classList.remove("hidden");
   };
-  const closeTickets = () => ticketModal.classList.add("hidden");
+  const close = () => modal.classList.add("hidden");
 
-  document.getElementById("open-tickets-hero").addEventListener("click", openTickets);
-  document.getElementById("open-tickets-bottom").addEventListener("click", openTickets);
-  document.getElementById("open-contact-footer").addEventListener("click", openTickets);
-  ticketBackdrop.addEventListener("click", closeTickets);
-  ticketClose.addEventListener("click", closeTickets);
+  document.getElementById("open-tickets-bottom").addEventListener("click", open);
+  document.getElementById("open-contact-footer").addEventListener("click", open);
+  backdrop.addEventListener("click", close);
+  closeBtn.addEventListener("click", close);
 
-  ticketForm.addEventListener("submit", (ev) => {
+  form.addEventListener("submit", (ev) => {
     ev.preventDefault();
-    const visitor = ticketForm.visitor.value.trim();
-    const session = ticketForm.session.value;
-    ticketStatus.textContent = `Reserva registrada para ${visitor} (${session}). Nos vemos na clareira!`;
-    ticketForm.reset();
+    const visitor = form.visitor.value.trim();
+    const session = form.session.value;
+    status.textContent = `Reserva registrada para ${visitor} (${session}).`;
+    form.reset();
   });
 
   window.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape") {
-      closeTour();
-      closeTickets();
+      closeLightbox();
+      close();
     }
   });
 }
 
 initReveals();
 initScrollParallax();
-const tourFireflies = initCanvasParticles();
-initInteractiveSecrets();
-initModals(tourFireflies);
+const closeLightbox = initLightbox();
+initTicketModal(closeLightbox);
