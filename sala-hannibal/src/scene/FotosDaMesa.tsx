@@ -11,17 +11,17 @@ interface SlotPlacement {
   size: [number, number]
 }
 
-// 6 espaços sobre a mesa principal (tampo em Y = 0.78, centro Z = -1.35):
+// 6 espaços sobre a mesa principal (mesa_vintage.glb, tampo em Y = 0.761, centro Z = -1.35):
 // 2 emoldurados em pé + 4 impressões/fotos deitadas, integrados entre os objetos da mesa
 const PLACEMENTS: SlotPlacement[] = [
   // 2 emoldurados em pé (voltados para quem se aproxima da mesa)
-  { id: 'foto-1', position: [-0.74, 0.78, -1.04], rotation: [0, 0.28, 0], size: [0.22, 0.28] },
-  { id: 'foto-2', position: [0.74, 0.78, -1.06], rotation: [0, -0.32, 0], size: [0.22, 0.28] },
+  { id: 'foto-1', position: [-0.74, 0.762, -1.04], rotation: [0, 0.28, 0], size: [0.22, 0.28] },
+  { id: 'foto-2', position: [0.74, 0.762, -1.06], rotation: [0, -0.32, 0], size: [0.22, 0.28] },
   // 4 impressões deitadas sobre o tampo
-  { id: 'foto-3', position: [-0.46, 0.783, -0.96], rotation: [-Math.PI / 2, 0, 0.08], size: [0.22, 0.28] },
-  { id: 'foto-4', position: [-0.14, 0.783, -0.98], rotation: [-Math.PI / 2, 0, -0.06], size: [0.23, 0.29] },
-  { id: 'foto-5', position: [0.18, 0.783, -0.98], rotation: [-Math.PI / 2, 0, 0.05], size: [0.23, 0.29] },
-  { id: 'foto-6', position: [0.48, 0.783, -0.95], rotation: [-Math.PI / 2, 0, -0.1], size: [0.22, 0.28] },
+  { id: 'foto-3', position: [-0.46, 0.764, -0.96], rotation: [-Math.PI / 2, 0, 0.08], size: [0.22, 0.28] },
+  { id: 'foto-4', position: [-0.14, 0.764, -0.98], rotation: [-Math.PI / 2, 0, -0.06], size: [0.23, 0.29] },
+  { id: 'foto-5', position: [0.18, 0.764, -0.98], rotation: [-Math.PI / 2, 0, 0.05], size: [0.23, 0.29] },
+  { id: 'foto-6', position: [0.48, 0.764, -0.95], rotation: [-Math.PI / 2, 0, -0.1], size: [0.22, 0.28] },
 ]
 
 function useSlotTexture(slot: PhotoSlotData): THREE.Texture | null {

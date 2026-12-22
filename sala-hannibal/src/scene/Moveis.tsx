@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import {
   getAgedPaperTexture,
   getCognacLeatherTexture,
-  getPersianRugTexture,
   getWoodTexture,
 } from '../textures'
 
@@ -215,49 +214,13 @@ function CadeiraMadeira({
 export function Moveis() {
   const mahogany = useMemo(() => getWoodTexture('mahogany'), [])
   const darkWood = useMemo(() => getWoodTexture('dark'), [])
-  const rugTex = useMemo(() => getPersianRugTexture(), [])
   const paperTex = useMemo(() => getAgedPaperTexture(), [])
 
   return (
     <group>
-      {/* TAPETE PERSA CENTRAL sob a mesa e poltronas */}
-      <mesh position={[0, 0.005, -0.75]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[4.6, 3.6]} />
-        <meshStandardMaterial map={rugTex} roughness={0.94} />
-      </mesh>
-
-      {/* MESA PRINCIPAL DE MADEIRA ESCURA AVERMELHADA (Z = -1.35, topo em Y = 0.78) */}
-      <group position={[0, 0, -1.35]}>
-        {/* Tampo grosso */}
-        <mesh position={[0, 0.74, 0]} castShadow receiveShadow>
-          <boxGeometry args={[2.16, 0.08, 1.06]} />
-          <meshStandardMaterial map={mahogany} roughness={0.42} metalness={0.06} />
-        </mesh>
-        {/* Painel frontal modesto */}
-        <mesh position={[0, 0.46, 0.42]} castShadow receiveShadow>
-          <boxGeometry args={[1.6, 0.52, 0.05]} />
-          <meshStandardMaterial map={mahogany} roughness={0.5} />
-        </mesh>
-        {/* Gaveteiros laterais esquerdo e direito */}
-        {[-0.84, 0.84].map((px, i) => (
-          <group key={i} position={[px, 0, 0]}>
-            <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
-              <boxGeometry args={[0.42, 0.56, 0.96]} />
-              <meshStandardMaterial map={mahogany} roughness={0.48} />
-            </mesh>
-            {/* Pés */}
-            {[-0.14, 0.14].map((lx) =>
-              [-0.38, 0.38].map((lz) => (
-                <mesh key={`${lx}-${lz}`} position={[lx, 0.08, lz]}>
-                  <boxGeometry args={[0.06, 0.16, 0.06]} />
-                  <meshStandardMaterial color="#1a0d0a" roughness={0.6} />
-                </mesh>
-              ))
-            )}
-          </group>
-        ))}
-
-        {/* === OBJETOS SOBRE A MESA (Y = 0.78) === */}
+      {/* OBJETOS SOBRE A MESA PRINCIPAL (mesa_vintage.glb em Z = -1.35, tampo em Y = 0.761) */}
+      <group position={[0, -0.018, -1.35]}>
+        {/* === OBJETOS SOBRE A MESA (Y ajustado para o tampo de mesa_vintage.glb) === */}
         {/* Luminária de latão articulada acesa */}
         <LuminariaMesa position={[-0.72, 0.78, -0.18]} />
 
@@ -485,23 +448,6 @@ export function Moveis() {
         </group>
         <CadeiraMadeira position={[-0.78, 0, 0.05]} rotationY={Math.PI / 2} />
         <CadeiraMadeira position={[0.78, 0, 0.05]} rotationY={-Math.PI / 2} />
-      </group>
-
-      {/* CHAISE LONGUE AZUL-MARINHO COM ALMOFADA SOB AS JANELAS LISTRADAS (+Z) */}
-      <group position={[0, 0, 4.72]}>
-        <mesh position={[0, 0.34, 0]} castShadow receiveShadow>
-          <boxGeometry args={[2.1, 0.28, 0.85]} />
-          <meshStandardMaterial color="#18273c" roughness={0.88} />
-        </mesh>
-        <mesh position={[-0.95, 0.62, 0]} rotation={[0, 0, 0.18]}>
-          <boxGeometry args={[0.24, 0.45, 0.82]} />
-          <meshStandardMaterial color="#162336" roughness={0.88} />
-        </mesh>
-        {/* Almofada */}
-        <mesh position={[-0.65, 0.56, -0.05]} rotation={[0.1, 0.2, -0.35]}>
-          <boxGeometry args={[0.36, 0.32, 0.16]} />
-          <meshStandardMaterial color="#6e6656" roughness={0.9} />
-        </mesh>
       </group>
 
       {/* Cadeiras de madeira encostadas nas paredes */}

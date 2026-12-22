@@ -295,7 +295,11 @@ export function App() {
   const dpr: [number, number] =
     rendererTier >= 2 ? [1, 1] : isMobile ? [1, 1.5] : [1, 1.75]
 
-  const loadingChair = glbStatus.chair === 'loading'
+  const loadingModels =
+    glbStatus.chair === 'loading' ||
+    glbStatus.desk === 'loading' ||
+    glbStatus.rug === 'loading' ||
+    glbStatus.daybed === 'loading'
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#0d1210] text-stone-200">
@@ -436,7 +440,7 @@ export function App() {
             </button>
           </div>
 
-          {loadingChair && (
+          {loadingModels && (
             <div className="pointer-events-none fixed left-5 top-5 z-20 rounded border border-stone-700/60 bg-[#101614]/75 px-3 py-1.5 text-[11px] tracking-wider text-stone-400 backdrop-blur-sm">
               Carregando detalhes dos móveis…
             </div>

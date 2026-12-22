@@ -7,6 +7,9 @@ export interface GlbStatus {
   chair: 'loading' | 'loaded' | 'error'
   leftTable: 'loading' | 'loaded' | 'error'
   rightTable: 'loading' | 'loaded' | 'error'
+  desk: 'loading' | 'loaded' | 'error'
+  daybed: 'loading' | 'loaded' | 'error'
+  rug: 'loading' | 'loaded' | 'error'
 }
 
 interface AppState {
@@ -61,7 +64,14 @@ export const useStore = create<AppState>((set, get) => ({
   ownerModalOpen: false,
   photos: initialPhotosMap,
   photosLoaded: false,
-  glbStatus: { chair: 'loading', leftTable: 'loading', rightTable: 'loading' },
+  glbStatus: {
+    chair: 'loading',
+    leftTable: 'loading',
+    rightTable: 'loading',
+    desk: 'loading',
+    daybed: 'loading',
+    rug: 'loading',
+  },
   shadowRevision: 0,
   joystick: { x: 0, y: 0 },
 
