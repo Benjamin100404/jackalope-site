@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Escritório de Hannibal — Experiência 3D</title>
+    <style>
+      html, body, #root {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0d1210;
+        color: #e2dfd5;
+        font-family: Georgia, 'Times New Roman', serif;
+      }
+      #boot-fallback {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: radial-gradient(circle at 50% 42%, #19221f 0%, #0b0f0e 75%);
+        color: #d8d2c3;
+        letter-spacing: 0.14em;
+        font-size: 0.95rem;
+        text-transform: uppercase;
+      }
+      #boot-fallback .bar {
+        width: 140px;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, #a48a5c, transparent);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div id="boot-fallback">
+        <div>Preparando a sala…</div>
+        <div class="bar"></div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
