@@ -85,38 +85,38 @@ function PoltronaChesterfield({
   )
 }
 
-/** Luminária articulada de latão sobre a mesa */
+/** Luminária articulada de latão sobre a mesa (arco curvo + haste fina como nos renders) */
 function LuminariaMesa({ position }: { position: [number, number, number] }) {
-  const brass = { color: '#c4a254', metalness: 0.85, roughness: 0.25 }
+  const brass = { color: '#cfa958', metalness: 0.86, roughness: 0.24 }
   return (
     <group position={position}>
       {/* Base redonda pesada */}
       <mesh position={[0, 0.02, 0]} castShadow>
-        <cylinderGeometry args={[0.11, 0.13, 0.04, 18]} />
+        <cylinderGeometry args={[0.105, 0.125, 0.04, 18]} />
         <meshStandardMaterial {...brass} />
       </mesh>
-      {/* Haste inferior */}
-      <mesh position={[0, 0.2, -0.02]} rotation={[-0.18, 0, 0]}>
-        <cylinderGeometry args={[0.012, 0.014, 0.36, 10]} />
+      {/* Arco curvo inferior característico */}
+      <mesh position={[-0.02, 0.21, 0]} rotation={[0, 0, -0.35]}>
+        <torusGeometry args={[0.19, 0.011, 8, 20, Math.PI * 0.62]} />
         <meshStandardMaterial {...brass} />
       </mesh>
-      {/* Braço articulado inclinado para o centro da mesa */}
-      <mesh position={[0.14, 0.42, 0.04]} rotation={[0.12, 0, -1.05]}>
-        <cylinderGeometry args={[0.01, 0.012, 0.36, 10]} />
+      {/* Braço longo articulado atravessando o arco */}
+      <mesh position={[0.1, 0.36, 0.02]} rotation={[0.08, 0, -1.18]}>
+        <cylinderGeometry args={[0.009, 0.011, 0.56, 10]} />
         <meshStandardMaterial {...brass} />
       </mesh>
-      {/* Cúpula de latão + brilho interno */}
-      <group position={[0.28, 0.45, 0.07]} rotation={[0.15, 0, -0.35]}>
+      {/* Cúpula de latão + brilho quente interno */}
+      <group position={[0.33, 0.44, 0.04]} rotation={[0.1, 0, -0.32]}>
         <mesh>
-          <cylinderGeometry args={[0.04, 0.105, 0.09, 16, 1, false, 0, Math.PI * 2]} />
-          <meshStandardMaterial {...brass} />
+          <sphereGeometry args={[0.085, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58]} />
+          <meshStandardMaterial {...brass} side={2} />
         </mesh>
-        <mesh position={[0, -0.04, 0]}>
-          <sphereGeometry args={[0.042, 10, 10]} />
+        <mesh position={[0, -0.015, 0]}>
+          <sphereGeometry args={[0.036, 10, 10]} />
           <meshStandardMaterial
-            color="#fff2cc"
-            emissive="#ffcf78"
-            emissiveIntensity={2.2}
+            color="#fff4d2"
+            emissive="#ffd27d"
+            emissiveIntensity={2.4}
           />
         </mesh>
       </group>
@@ -403,20 +403,20 @@ export function Moveis() {
         </mesh>
       </group>
 
-      {/* SOFÁ / CHAISE AZUL-CLARO CAPITONÊ ENCOSTADO NA PAREDE BORDÔ (DIREITA) */}
+      {/* SOFÁ / CHAISE AZUL-TURQUESA CAPITONÊ ENCOSTADO NA PAREDE BORDÔ (DIREITA) */}
       <group position={[4.35, 0, 0.85]} rotation={[0, -Math.PI / 2, 0]}>
         <mesh position={[0, 0.32, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.85, 0.3, 0.78]} />
-          <meshStandardMaterial color="#58809a" roughness={0.85} />
+          <meshStandardMaterial color="#1f707a" roughness={0.78} />
         </mesh>
         <mesh position={[0, 0.66, -0.32]} castShadow>
           <boxGeometry args={[1.85, 0.52, 0.16]} />
-          <meshStandardMaterial color="#4e748d" roughness={0.85} />
+          <meshStandardMaterial color="#19616a" roughness={0.78} />
         </mesh>
         {[-0.86, 0.86].map((ax, i) => (
           <mesh key={i} position={[ax, 0.52, 0]}>
             <boxGeometry args={[0.14, 0.36, 0.78]} />
-            <meshStandardMaterial color="#4e748d" roughness={0.85} />
+            <meshStandardMaterial color="#19616a" roughness={0.78} />
           </mesh>
         ))}
       </group>
@@ -425,8 +425,8 @@ export function Moveis() {
       <EstanteLateral position={[4.85, 0, -2.35]} rotationY={-Math.PI / 2} width={2.1} height={2.6} />
       <EstanteLateral position={[3.65, 0, -5.05]} rotationY={0} width={1.9} height={2.6} />
 
-      {/* MESINHA REDONDA COM CADEIRAS DE MADEIRA + BUSTO BRANCO DE ESCULTURA NO CANTO FUNDO-DIREITO */}
-      <group position={[3.45, 0, -3.75]}>
+      {/* MESINHA REDONDA COM CADEIRAS DE MADEIRA + BUSTO BRANCO (afastada da coluna do mezanino em [3.55, -3.75]) */}
+      <group position={[3.25, 0, -4.42]}>
         <mesh position={[0, 0.72, 0]}>
           <cylinderGeometry args={[0.52, 0.52, 0.05, 20]} />
           <meshStandardMaterial map={darkWood} roughness={0.65} />

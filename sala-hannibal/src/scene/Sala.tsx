@@ -266,6 +266,24 @@ export function Sala() {
         <meshStandardMaterial color="#181e1b" roughness={0.95} />
       </mesh>
 
+      {/* RODAPÉS VERDE-ESCURO EM VOLTA DAS 4 PAREDES (como nos renders) */}
+      <mesh position={[0, 0.12, -ROOM_D / 2 + 0.02]}>
+        <boxGeometry args={[ROOM_W, 0.24, 0.04]} />
+        <meshStandardMaterial color="#273a34" roughness={0.78} />
+      </mesh>
+      <mesh position={[0, 0.12, ROOM_D / 2 - 0.02]}>
+        <boxGeometry args={[ROOM_W, 0.24, 0.04]} />
+        <meshStandardMaterial color="#273a34" roughness={0.78} />
+      </mesh>
+      <mesh position={[-ROOM_W / 2 + 0.02, 0.12, 0]}>
+        <boxGeometry args={[0.04, 0.24, ROOM_D]} />
+        <meshStandardMaterial color="#273a34" roughness={0.78} />
+      </mesh>
+      <mesh position={[ROOM_W / 2 - 0.02, 0.12, 0]}>
+        <boxGeometry args={[0.04, 0.24, ROOM_D]} />
+        <meshStandardMaterial color="#273a34" roughness={0.78} />
+      </mesh>
+
       {/* PAREDE DO FUNDO (-Z): verde-sálvia escuro */}
       <mesh position={[0, ROOM_H / 2, -ROOM_D / 2]} receiveShadow>
         <planeGeometry args={[ROOM_W, ROOM_H]} />

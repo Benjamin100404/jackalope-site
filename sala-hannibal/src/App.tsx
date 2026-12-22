@@ -416,25 +416,25 @@ export function App() {
       {/* HUD MÍNIMO DURANTE A EXPLORAÇÃO */}
       {entered && !webglError && (
         <>
-          <div className="fixed right-4 top-4 z-20 flex flex-col items-end gap-2 md:top-auto md:bottom-5 md:right-5 md:flex-row md:flex-wrap md:justify-end">
+          <div className="fixed right-3 top-3 z-20 flex flex-col items-end gap-1.5 md:top-auto md:bottom-5 md:right-5 md:flex-row md:flex-wrap md:justify-end md:gap-2">
             <button
               type="button"
               onClick={() => goToPreset('desk')}
-              className="cursor-pointer rounded border border-amber-200/35 bg-[#101614]/80 px-3.5 py-2 text-xs tracking-wider text-amber-100 backdrop-blur-sm transition hover:border-amber-200/70 hover:bg-[#1a221f]"
+              className="cursor-pointer rounded border border-amber-200/35 bg-[#101614]/82 px-2.5 py-1.5 text-[11px] tracking-wider text-amber-100 backdrop-blur-sm transition hover:border-amber-200/70 hover:bg-[#1a221f] md:px-3.5 md:py-2 md:text-xs"
             >
               Ir até a mesa
             </button>
             <button
               type="button"
               onClick={() => goToPreset('entrance')}
-              className="cursor-pointer rounded border border-stone-600/60 bg-[#101614]/80 px-3.5 py-2 text-xs tracking-wider text-stone-200 backdrop-blur-sm transition hover:border-stone-400 hover:bg-[#1a221f]"
+              className="cursor-pointer rounded border border-stone-600/60 bg-[#101614]/82 px-2.5 py-1.5 text-[11px] tracking-wider text-stone-200 backdrop-blur-sm transition hover:border-stone-400 hover:bg-[#1a221f] md:px-3.5 md:py-2 md:text-xs"
             >
               Voltar à entrada
             </button>
             <button
               type="button"
               onClick={() => setOwnerModalOpen(true)}
-              className="cursor-pointer rounded border border-stone-600/60 bg-[#101614]/80 px-3.5 py-2 text-xs tracking-wider text-stone-200 backdrop-blur-sm transition hover:border-amber-200/60 hover:text-amber-100"
+              className="cursor-pointer rounded border border-stone-600/60 bg-[#101614]/82 px-2.5 py-1.5 text-[11px] tracking-wider text-stone-200 backdrop-blur-sm transition hover:border-amber-200/60 hover:text-amber-100 md:px-3.5 md:py-2 md:text-xs"
             >
               Colocar minhas fotos
             </button>

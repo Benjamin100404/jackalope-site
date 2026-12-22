@@ -33,7 +33,7 @@ const COLLIDERS: Box2D[] = [
   // Sofá azul claro + estante parede direita
   { minX: 3.9, maxX: 5.2, minZ: -3.5, maxZ: 2.0 },
   // Mesinha redonda canto fundo-direito
-  { minX: 2.65, maxX: 4.35, minZ: -4.55, maxZ: -3.15 },
+  { minX: 2.35, maxX: 4.15, minZ: -5.05, maxZ: -3.85 },
   // Chaise azul-marinho sob as janelas
   { minX: -1.15, maxX: 1.15, minZ: 4.22, maxZ: 5.3 },
 ]
