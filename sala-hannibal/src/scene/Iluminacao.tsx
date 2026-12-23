@@ -30,12 +30,12 @@ export function Iluminacao() {
 
   return (
     <>
-      <color attach="background" args={['#0d1311']} />
-      <fog attach="fog" args={['#0e1513', 9.5, 22]} />
+      <color attach="background" args={['#131b19']} />
+      <fog attach="fog" args={['#151f1d', 13, 28]} />
 
-      {/* Penumbra geral fria esverdeada, um pouco mais legível que os renders */}
-      <hemisphereLight args={['#6e837c', '#26201a', 0.65]} />
-      <ambientLight color="#384742" intensity={0.32} />
+      {/* Rebate suave da luz natural vinda das janelas */}
+      <hemisphereLight args={['#a4bcc6', '#3d352c', 1.15]} />
+      <ambientLight color="#5b6d68" intensity={0.55} />
 
       {/* Luz quente sobre a mesa principal (principal foco de leitura das fotos) */}
       <spotLight
@@ -60,11 +60,11 @@ export function Iluminacao() {
         decay={1.7}
       />
 
-      {/* Luz fria difusa entrando pelas duas janelas com cortinas listradas */}
+      {/* Luz natural fria entrando pelas duas janelas altas com cortinas listradas */}
       <directionalLight
-        position={[0.2, 4.6, 5.1]}
-        intensity={0.72}
-        color="#9db4bc"
+        position={[0.2, 4.8, 5.2]}
+        intensity={1.85}
+        color="#cbe0ec"
         castShadow={enableShadows}
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
@@ -74,6 +74,31 @@ export function Iluminacao() {
         shadow-camera-bottom={-6}
         shadow-bias={-0.0006}
       />
+
+      {/* Dois feixes amplos de luz natural derramando das janelas para o interior da sala */}
+      <spotLight
+        position={[-1.65, 4.2, 5.05]}
+        target-position={[-1.0, 0.2, 0.2]}
+        angle={0.95}
+        penumbra={0.9}
+        intensity={5.5}
+        distance={16}
+        decay={1.2}
+        color="#d0e5f0"
+      />
+      <spotLight
+        position={[1.65, 4.2, 5.05]}
+        target-position={[1.0, 0.2, 0.2]}
+        angle={0.95}
+        penumbra={0.9}
+        intensity={5.5}
+        distance={16}
+        decay={1.2}
+        color="#d0e5f0"
+      />
+
+      {/* Preenchimento suave junto às janelas, cortinas e divã */}
+      <pointLight position={[0, 3.2, 4.2]} color="#c4dce8" intensity={2.4} distance={11} decay={1.5} />
 
       {/* Poças quentes de abajures ao fundo e nas laterais */}
       <pointLight position={[-1.4, 1.5, -4.6]} color="#f5b873" intensity={1.1} distance={6.5} decay={1.8} />
@@ -91,9 +116,9 @@ export function Iluminacao() {
       {rendererTier === 0 && (
         <EnvErrorBoundary>
           <Suspense fallback={null}>
-            <Environment resolution={64} frames={1} environmentIntensity={0.42}>
+            <Environment resolution={64} frames={1} environmentIntensity={0.58}>
               <Lightformer intensity={2.2} color="#ffd69c" position={[0, 3, -1.5]} scale={[3.5, 2.5, 1]} />
-              <Lightformer intensity={1.6} color="#9eb9c4" position={[0, 4, 5]} scale={[5, 4, 1]} />
+              <Lightformer intensity={3.0} color="#d6e8f2" position={[0, 4, 5]} scale={[5, 4, 1]} />
               <Lightformer intensity={1.1} color="#d9bc94" position={[0, 2.5, 1.2]} scale={[3, 2, 1]} />
               <Lightformer intensity={0.7} color="#3a4a42" position={[-5, 2, 0]} scale={[4, 3, 1]} />
               <Lightformer intensity={0.65} color="#682428" position={[5, 2, 0]} scale={[4, 3, 1]} />

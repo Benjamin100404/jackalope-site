@@ -6,6 +6,7 @@ import { DEFAULT_PHOTO_SLOTS, readAndResizeImageFile } from './photoStore'
 import { getPlaceholderArtworkDataUrl } from './textures'
 import { Iluminacao } from './scene/Iluminacao'
 import { Sala } from './scene/Sala'
+import { Moveis } from './scene/Moveis'
 import { ModelosGLB } from './scene/ModelosGLB'
 import { FotosDaMesa } from './scene/FotosDaMesa'
 import { Jogador } from './scene/Jogador'
@@ -314,7 +315,7 @@ export function App() {
               antialias: rendererTier === 0,
               powerPreference: rendererTier === 0 ? 'high-performance' : 'default',
               toneMapping: THREE.ACESFilmicToneMapping,
-              toneMappingExposure: 1.3,
+              toneMappingExposure: 1.42,
             }}
             onCreated={({ gl }) => {
               const canvas = gl.domElement
@@ -333,6 +334,7 @@ export function App() {
           >
             <Iluminacao />
             <Sala />
+            <Moveis />
             <ModelosGLB />
             <FotosDaMesa />
             <Jogador />

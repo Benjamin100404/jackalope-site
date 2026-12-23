@@ -207,14 +207,25 @@ function JanelaComCortina({ x }: { x: number }) {
   const curtainTex = useMemo(() => getStripedCurtainTexture(), [])
   return (
     <group position={[x, 3.1, ROOM_D / 2 - 0.06]}>
-      {/* Vão luminoso frio da janela */}
+      {/* Vão luminoso frio da janela (luz natural nublada entrando na sala) */}
       <mesh position={[0, 0, 0.02]}>
         <planeGeometry args={[1.25, 4.7]} />
         <meshStandardMaterial
-          color="#6e828a"
-          emissive="#4c636d"
-          emissiveIntensity={0.65}
-          roughness={0.5}
+          color="#d8e6ee"
+          emissive="#bcd4e0"
+          emissiveIntensity={1.7}
+          roughness={0.4}
+        />
+      </mesh>
+      {/* Feixe sutil de luz natural inclinado da janela para o piso */}
+      <mesh position={[0, -0.75, -1.75]} rotation={[0.52, 0, 0]}>
+        <planeGeometry args={[1.15, 4.8]} />
+        <meshBasicMaterial
+          color="#cce2ee"
+          transparent
+          opacity={0.04}
+          depthWrite={false}
+          side={THREE.DoubleSide}
         />
       </mesh>
       {/* Grades/caixilhos escuros */}
