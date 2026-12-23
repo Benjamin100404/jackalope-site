@@ -280,8 +280,19 @@ function ItensDaMesaGLB() {
   const cloned = useMemo(() => {
     const copy = scene.clone(true)
     copy.traverse((obj) => {
+      const objName = (obj.name || '').toLowerCase()
+      if (objName.startsWith('tinteiro') || objName.startsWith('bandeja')) {
+        // Blocos pretos (tinteiro duplo e bandeja) removidos a pedido do usuário
+        obj.visible = false
+        return
+      }
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh
+        const parentName = (mesh.parent?.name || '').toLowerCase()
+        if (parentName.startsWith('tinteiro') || parentName.startsWith('bandeja')) {
+          mesh.visible = false
+          return
+        }
         mesh.castShadow = true
         mesh.receiveShadow = true
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]

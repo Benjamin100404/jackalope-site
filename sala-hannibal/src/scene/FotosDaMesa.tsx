@@ -158,7 +158,8 @@ export function FotosDaMesa() {
     <group>
       {PLACEMENTS.map((p) => {
         const slot = photos[p.id]
-        if (!slot) return null
+        // Não exibe as folhas/molduras de exemplo sobre a mesa — só aparece se o dono enviar uma foto real
+        if (!slot || !slot.dataUrl) return null
         return <EspacoFoto key={p.id} placement={p} slot={slot} />
       })}
     </group>
