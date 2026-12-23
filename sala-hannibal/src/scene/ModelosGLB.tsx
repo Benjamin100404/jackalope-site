@@ -272,6 +272,52 @@ function PoltronasChesterfieldGLB({
   )
 }
 
+/** Objetos de mesa reais (itens_da_mesa.glb: luminária de latão, relógio, tinteiro + bandeja, livro aberto, caneta e pilhas de livros) */
+function ItensDaMesaGLB() {
+  const { scene } = useGLTF(import.meta.env.BASE_URL + 'models/itens_da_mesa.glb')
+  const setGlbStatus = useStore((s) => s.setGlbStatus)
+
+  const cloned = useMemo(() => {
+    const copy = scene.clone(true)
+    copy.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh
+        mesh.castShadow = true
+        mesh.receiveShadow = true
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        mats.forEach((m) => {
+          if (!m) return
+          const std = m as THREE.MeshStandardMaterial
+          if (!std.isMeshStandardMaterial) return
+          const name = (std.name || '').toLowerCase()
+          if (name.includes('latao')) {
+            // Latão envelhecido/escovado mais natural, sem dourado saturado
+            std.metalness = 0.82
+            std.roughness = 0.34
+            std.envMapIntensity = 1.15
+            std.color.multiplyScalar(0.88)
+            std.needsUpdate = true
+          } else if (name.includes('pedra_preta')) {
+            std.color.set('#151618')
+            std.roughness = 0.48
+            std.metalness = 0.08
+            std.envMapIntensity = 0.45
+            std.needsUpdate = true
+          }
+        })
+      }
+    })
+    return copy
+  }, [scene])
+
+  useEffect(() => {
+    setGlbStatus('deskItems', 'loaded')
+  }, [setGlbStatus])
+
+  // minY do GLB é 0.78 -> deslocamento -0.019 apoia exatamente sobre o tampo de mesa_vintage.glb (Y = 0.761)
+  return <primitive object={cloned} position={[0, -0.019, -1.35]} rotation={[0, 0, 0]} />
+}
+
 export function ModelosGLB() {
   const setGlbStatus = useStore((s) => s.setGlbStatus)
   const base = import.meta.env.BASE_URL + 'models/'
@@ -332,6 +378,16 @@ export function ModelosGLB() {
             rotation={[0, Math.PI, 0]}
             statusKey="desk"
           />
+        </Suspense>
+      </GlbErrorBoundary>
+
+      {/* Objetos sobre a mesa (itens_da_mesa.glb, sem ovo duplicado) */}
+      <GlbErrorBoundary
+        fallback={null}
+        onError={() => setGlbStatus('deskItems', 'error')}
+      >
+        <Suspense fallback={null}>
+          <ItensDaMesaGLB />
         </Suspense>
       </GlbErrorBoundary>
 
