@@ -329,6 +329,48 @@ function ItensDaMesaGLB() {
   return <primitive object={cloned} position={[0, -0.019, -1.35]} rotation={[0, 0, 0]} />
 }
 
+/** Piso de tábuas de madeira envelhecida (piso-hannibal.glb, topo exatamente em Y = 0.0) */
+function PisoGLB() {
+  const { scene } = useGLTF(import.meta.env.BASE_URL + 'models/piso-hannibal.glb')
+  const setGlbStatus = useStore((s) => s.setGlbStatus)
+
+  const cloned = useMemo(() => {
+    const copy = scene.clone(true)
+    copy.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh
+        mesh.receiveShadow = true
+        mesh.castShadow = false
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        mats.forEach((m) => {
+          if (!m) return
+          const std = m as THREE.MeshStandardMaterial
+          if (!std.isMeshStandardMaterial) return
+          // Madeira acinzentada/marrom-frio envelhecida com reflexo acetinado discreto
+          std.color.set('#786f65')
+          std.roughness = 0.5
+          std.metalness = 0.04
+          std.envMapIntensity = 0.65
+          if (std.map) {
+            std.map.anisotropy = 8
+            std.bumpMap = std.map
+            std.bumpScale = 0.012
+          }
+          std.needsUpdate = true
+        })
+      }
+    })
+    return copy
+  }, [scene])
+
+  useEffect(() => {
+    setGlbStatus('floor', 'loaded')
+  }, [setGlbStatus])
+
+  // Tamanho original: 12.0 x 9.0 m -> escala Z = 1.24 cobre toda a sala (10.4 x 10.8 m) com topo em Y = 0.0
+  return <primitive object={cloned} position={[0, 0, 0]} scale={[1, 1, 1.24]} />
+}
+
 export function ModelosGLB() {
   const setGlbStatus = useStore((s) => s.setGlbStatus)
   const base = import.meta.env.BASE_URL + 'models/'
@@ -340,6 +382,16 @@ export function ModelosGLB() {
 
   return (
     <group>
+      {/* Piso de tábuas de madeira envelhecida (piso-hannibal.glb) */}
+      <GlbErrorBoundary
+        fallback={null}
+        onError={() => setGlbStatus('floor', 'error')}
+      >
+        <Suspense fallback={null}>
+          <PisoGLB />
+        </Suspense>
+      </GlbErrorBoundary>
+
       {/* Duas poltronas Chesterfield de couro conhaque frente a frente (poltrona_chesterfield_v2.glb) */}
       <GlbErrorBoundary
         fallback={

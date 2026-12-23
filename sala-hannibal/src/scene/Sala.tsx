@@ -265,17 +265,35 @@ export function Sala() {
 
   return (
     <group>
-      {/* PISO: tábuas largas de madeira clara acinzentada */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      {/* PISO DE RESERVA (abaixo de piso-hannibal.glb em Y = -0.006, sem z-fighting) */}
+      <mesh position={[0, -0.006, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[ROOM_W, ROOM_D]} />
-        <meshStandardMaterial map={floorTex} roughness={0.78} metalness={0.04} />
+        <meshStandardMaterial
+          map={floorTex}
+          color="#a8a298"
+          roughness={0.56}
+          metalness={0.04}
+        />
       </mesh>
 
-      {/* TETO */}
+      {/* TETO ARQUITETÔNICO FECHADO (gesso/madeira fosca chumbo-musgo + vigas, sem vazio preto) */}
       <mesh position={[0, ROOM_H, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[ROOM_W, ROOM_D]} />
-        <meshStandardMaterial color="#181e1b" roughness={0.95} />
+        <planeGeometry args={[ROOM_W + 0.4, ROOM_D + 0.4]} />
+        <meshStandardMaterial color="#232d29" roughness={0.86} metalness={0.04} />
       </mesh>
+      {/* Vigas arquitetônicas cruzando o teto acima das estantes do mezanino */}
+      {[-3.6, -1.2, 1.2, 3.6].map((bz, idx) => (
+        <mesh key={`beam-z-${idx}`} position={[0, ROOM_H - 0.14, bz]}>
+          <boxGeometry args={[ROOM_W, 0.28, 0.26]} />
+          <meshStandardMaterial color="#1d2622" roughness={0.84} metalness={0.05} />
+        </mesh>
+      ))}
+      {[-3.55, 0, 3.55].map((bx, idx) => (
+        <mesh key={`beam-x-${idx}`} position={[bx, ROOM_H - 0.12, 0]}>
+          <boxGeometry args={[0.24, 0.24, ROOM_D]} />
+          <meshStandardMaterial color="#1d2622" roughness={0.84} metalness={0.05} />
+        </mesh>
+      ))}
 
       {/* RODAPÉS VERDE-ESCURO EM VOLTA DAS 4 PAREDES (como nos renders) */}
       <mesh position={[0, 0.12, -ROOM_D / 2 + 0.02]}>

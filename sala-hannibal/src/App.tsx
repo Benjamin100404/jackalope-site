@@ -309,16 +309,18 @@ export function App() {
       {!webglError && (
         <CanvasErrorBoundary key={rendererTier} onError={(err) => advanceRendererTier(err)}>
           <Canvas
-            shadows={rendererTier === 0}
+            shadows={rendererTier === 0 ? 'soft' : false}
             dpr={dpr}
             camera={{ fov: 56, near: 0.08, far: 45, position: [0, 1.6, 3.65] }}
             gl={{
               antialias: rendererTier === 0,
               powerPreference: rendererTier === 0 ? 'high-performance' : 'default',
               toneMapping: THREE.ACESFilmicToneMapping,
-              toneMappingExposure: 1.42,
+              toneMappingExposure: 1.05,
+              outputColorSpace: THREE.SRGBColorSpace,
             }}
             onCreated={({ gl }) => {
+              gl.shadowMap.type = THREE.PCFSoftShadowMap
               const canvas = gl.domElement
               // A sala é liberada assim que o contexto real existe (não espera os GLBs)
               useStore.getState().setSceneReady()
