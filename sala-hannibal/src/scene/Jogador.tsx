@@ -14,27 +14,19 @@ interface Box2D {
   maxZ: number
 }
 
-// Colisões AABB com mesa, poltronas, mesinhas, mesa de desenho, estantes e móveis
+// Colisões AABB apenas com os modelos GLB e arquitetura existentes
 const COLLIDERS: Box2D[] = [
-  // Mesa principal
+  // Mesa principal (mesa_vintage.glb)
   { minX: -1.12, maxX: 1.12, minZ: -1.92, maxZ: -0.78 },
-  // Poltrona atrás da mesa
+  // Poltrona atrás da mesa (cadeira_mesa.glb)
   { minX: -0.45, maxX: 0.45, minZ: -2.65, maxZ: -1.78 },
   // Chesterfield esquerda + mesinha lenços
   { minX: -2.74, maxX: -1.52, minZ: 0.42, maxZ: 2.38 },
   // Chesterfield direita + mesinha livro
   { minX: 1.52, maxX: 2.74, minZ: 0.42, maxZ: 2.38 },
-  // Mesa de desenho + luminária
-  { minX: -3.95, maxX: -2.05, minZ: -2.92, maxZ: -1.82 },
   // Lareira
   { minX: -2.55, maxX: -0.25, minZ: -5.4, maxZ: -4.78 },
-  // Armoire + estante vidro + cômoda na parede esquerda
-  { minX: -5.2, maxX: -4.05, minZ: -4.2, maxZ: 2.0 },
-  // Sofá azul claro + estante parede direita
-  { minX: 3.9, maxX: 5.2, minZ: -3.5, maxZ: 2.0 },
-  // Mesinha redonda canto fundo-direito
-  { minX: 2.35, maxX: 4.15, minZ: -5.05, maxZ: -3.85 },
-  // Chaise azul-marinho sob as janelas
+  // Divã azul-marinho sob as janelas (diva_azul.glb)
   { minX: -1.15, maxX: 1.15, minZ: 4.22, maxZ: 5.3 },
 ]
 

@@ -6,7 +6,6 @@ import { DEFAULT_PHOTO_SLOTS, readAndResizeImageFile } from './photoStore'
 import { getPlaceholderArtworkDataUrl } from './textures'
 import { Iluminacao } from './scene/Iluminacao'
 import { Sala } from './scene/Sala'
-import { Moveis } from './scene/Moveis'
 import { ModelosGLB } from './scene/ModelosGLB'
 import { FotosDaMesa } from './scene/FotosDaMesa'
 import { Jogador } from './scene/Jogador'
@@ -334,7 +333,6 @@ export function App() {
           >
             <Iluminacao />
             <Sala />
-            <Moveis />
             <ModelosGLB />
             <FotosDaMesa />
             <Jogador />

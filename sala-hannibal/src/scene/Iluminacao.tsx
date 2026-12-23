@@ -1,7 +1,6 @@
-import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { Component, type ReactNode, Suspense, useEffect } from 'react'
+import { useThree } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
-import * as THREE from 'three'
 import { useStore } from '../store'
 
 /** ErrorBoundary para proteger PMREM/Environment contra falhas de driver */
@@ -14,42 +13,6 @@ class EnvErrorBoundary extends Component<{ children: ReactNode }, { failed: bool
     if (this.state.failed) return null
     return this.props.children
   }
-}
-
-/** Poeira flutuante muito leve no ar (1 único Points draw call) */
-function PoeiraAmbiente() {
-  const ref = useRef<THREE.Points>(null)
-  const positions = useMemo(() => {
-    const count = 90
-    const arr = new Float32Array(count * 3)
-    for (let i = 0; i < count; i++) {
-      arr[i * 3] = (Math.random() - 0.5) * 8.5
-      arr[i * 3 + 1] = 0.6 + Math.random() * 4.4
-      arr[i * 3 + 2] = (Math.random() - 0.5) * 8.8
-    }
-    return arr
-  }, [])
-
-  useFrame(({ clock }) => {
-    if (!ref.current) return
-    ref.current.rotation.y = clock.elapsedTime * 0.008
-    ref.current.position.y = Math.sin(clock.elapsedTime * 0.25) * 0.06
-  })
-
-  return (
-    <points ref={ref}>
-      <bufferGeometry>
-        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
-      </bufferGeometry>
-      <pointsMaterial
-        color="#d8cca8"
-        size={0.025}
-        transparent
-        opacity={0.28}
-        depthWrite={false}
-      />
-    </points>
-  )
 }
 
 export function Iluminacao() {
@@ -74,7 +37,7 @@ export function Iluminacao() {
       <hemisphereLight args={['#6e837c', '#26201a', 0.65]} />
       <ambientLight color="#384742" intensity={0.32} />
 
-      {/* Luz quente da luminária de latão sobre a mesa (principal foco de leitura das fotos) */}
+      {/* Luz quente sobre a mesa principal (principal foco de leitura das fotos) */}
       <spotLight
         position={[-0.45, 1.55, -1.3]}
         target-position={[0.05, 0.78, -1.32]}
@@ -112,7 +75,7 @@ export function Iluminacao() {
         shadow-bias={-0.0006}
       />
 
-      {/* Poças quentes de abajures ao fundo e na mesa de desenho */}
+      {/* Poças quentes de abajures ao fundo e nas laterais */}
       <pointLight position={[-1.4, 1.5, -4.6]} color="#f5b873" intensity={1.1} distance={6.5} decay={1.8} />
       <pointLight position={[3.6, 1.5, -4.2]} color="#f2be7a" intensity={1.15} distance={6.0} decay={1.8} />
       <pointLight position={[-2.9, 1.8, -2.35]} color="#f0c790" intensity={1.1} distance={5.5} decay={1.8} />
@@ -138,8 +101,6 @@ export function Iluminacao() {
           </Suspense>
         </EnvErrorBoundary>
       )}
-
-      {rendererTier === 0 && <PoeiraAmbiente />}
     </>
   )
 }
