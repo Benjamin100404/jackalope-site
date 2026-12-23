@@ -117,22 +117,23 @@ export function Iluminacao() {
       <pointLight position={[3.6, 1.5, -4.2]} color="#f2be7a" intensity={1.15} distance={6.0} decay={1.8} />
       <pointLight position={[-2.9, 1.8, -2.35]} color="#f0c790" intensity={1.1} distance={5.5} decay={1.8} />
 
-      {/* Fill suave no corredor central e nas Chesterfields para legibilidade */}
-      <pointLight position={[0, 2.6, 1.2]} color="#889b94" intensity={1.1} distance={8.5} decay={1.8} />
-      <pointLight position={[-2.0, 1.9, 2.2]} color="#c9a57f" intensity={0.6} distance={3.5} decay={1.8} />
-      <pointLight position={[2.0, 1.9, 2.2]} color="#c9a57f" intensity={0.6} distance={3.5} decay={1.8} />
+      {/* Fill suave no corredor central e nas Chesterfields (couro conhaque e vincos legíveis) */}
+      <pointLight position={[0, 2.5, 1.15]} color="#d6c8b4" intensity={1.65} distance={9.0} decay={1.6} />
+      <pointLight position={[-1.45, 1.65, 1.35]} color="#f0caa0" intensity={1.15} distance={4.2} decay={1.7} />
+      <pointLight position={[1.45, 1.65, 1.35]} color="#f0caa0" intensity={1.15} distance={4.2} decay={1.7} />
       {/* Luz rasante na parede bordô para ela aparecer */}
-      <pointLight position={[3.4, 2.6, 1.0]} color="#d08a6a" intensity={0.8} distance={4.5} decay={1.8} />
+      <pointLight position={[3.4, 2.6, 1.0]} color="#d08a6a" intensity={0.85} distance={4.5} decay={1.8} />
 
       {/* Reflexos sutis 100% locais (sem fetch externo) protegidos por ErrorBoundary + Suspense */}
       {rendererTier === 0 && (
         <EnvErrorBoundary>
           <Suspense fallback={null}>
-            <Environment resolution={64} frames={1} environmentIntensity={0.28}>
-              <Lightformer intensity={1.8} color="#ffd090" position={[0, 3, -1.5]} scale={[3, 2, 1]} />
-              <Lightformer intensity={1.2} color="#8ba8b2" position={[0, 4, 5]} scale={[4, 4, 1]} />
-              <Lightformer intensity={0.6} color="#3a4a42" position={[-5, 2, 0]} scale={[4, 3, 1]} />
-              <Lightformer intensity={0.5} color="#5a2024" position={[5, 2, 0]} scale={[4, 3, 1]} />
+            <Environment resolution={64} frames={1} environmentIntensity={0.42}>
+              <Lightformer intensity={2.2} color="#ffd69c" position={[0, 3, -1.5]} scale={[3.5, 2.5, 1]} />
+              <Lightformer intensity={1.6} color="#9eb9c4" position={[0, 4, 5]} scale={[5, 4, 1]} />
+              <Lightformer intensity={1.1} color="#d9bc94" position={[0, 2.5, 1.2]} scale={[3, 2, 1]} />
+              <Lightformer intensity={0.7} color="#3a4a42" position={[-5, 2, 0]} scale={[4, 3, 1]} />
+              <Lightformer intensity={0.65} color="#682428" position={[5, 2, 0]} scale={[4, 3, 1]} />
             </Environment>
           </Suspense>
         </EnvErrorBoundary>

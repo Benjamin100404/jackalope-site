@@ -1,89 +1,8 @@
 import { useMemo } from 'react'
 import {
   getAgedPaperTexture,
-  getCognacLeatherTexture,
   getWoodTexture,
 } from '../textures'
-
-/** Poltrona Chesterfield em couro conhaque capitonê, braços rolados, tachas douradas e pés com rodízios */
-function PoltronaChesterfield({
-  position,
-  rotationY,
-}: {
-  position: [number, number, number]
-  rotationY: number
-}) {
-  const leather = useMemo(() => getCognacLeatherTexture(), [])
-  const leatherMat = {
-    map: leather,
-    color: '#c0643a',
-    roughness: 0.32,
-    metalness: 0.08,
-  }
-
-  return (
-    <group position={position} rotation={[0, rotationY, 0]}>
-      {/* Base estrutural */}
-      <mesh position={[0, 0.24, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.96, 0.22, 0.88]} />
-        <meshStandardMaterial {...leatherMat} />
-      </mesh>
-      {/* Almofada do assento */}
-      <mesh position={[0, 0.41, 0.04]} castShadow receiveShadow>
-        <boxGeometry args={[0.64, 0.16, 0.66]} />
-        <meshStandardMaterial {...leatherMat} />
-      </mesh>
-      {/* Encosto alto capitonê */}
-      <mesh position={[0, 0.66, -0.34]} castShadow receiveShadow>
-        <boxGeometry args={[0.96, 0.64, 0.22]} />
-        <meshStandardMaterial {...leatherMat} />
-      </mesh>
-      {/* Rolo superior do encosto */}
-      <mesh position={[0, 0.96, -0.35]} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.13, 0.13, 0.98, 14]} />
-        <meshStandardMaterial {...leatherMat} />
-      </mesh>
-      {/* Braços rolados esquerdo e direito + tachas douradas frontais */}
-      {[-0.45, 0.45].map((ax, idx) => (
-        <group key={idx} position={[ax, 0, 0]}>
-          <mesh position={[0, 0.56, 0.02]} castShadow receiveShadow>
-            <boxGeometry args={[0.2, 0.44, 0.86]} />
-            <meshStandardMaterial {...leatherMat} />
-          </mesh>
-          <mesh position={[0, 0.78, 0.03]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.135, 0.135, 0.88, 14]} />
-            <meshStandardMaterial {...leatherMat} />
-          </mesh>
-          {/* Tachas douradas na frente do braço */}
-          {[-0.08, -0.02, 0.04, 0.09].map((ty, ti) => (
-            <mesh key={ti} position={[0, 0.68 + ty, 0.475]}>
-              <sphereGeometry args={[0.011, 6, 6]} />
-              <meshStandardMaterial color="#c9a24b" metalness={0.88} roughness={0.25} />
-            </mesh>
-          ))}
-        </group>
-      ))}
-      {/* Pés de madeira escura com rodízios de latão */}
-      {[
-        [-0.38, -0.34],
-        [0.38, -0.34],
-        [-0.38, 0.34],
-        [0.38, 0.34],
-      ].map(([lx, lz], i) => (
-        <group key={i} position={[lx, 0, lz]}>
-          <mesh position={[0, 0.085, 0]}>
-            <cylinderGeometry args={[0.032, 0.02, 0.11, 10]} />
-            <meshStandardMaterial color="#24150e" roughness={0.65} />
-          </mesh>
-          <mesh position={[0, 0.022, 0]}>
-            <cylinderGeometry args={[0.018, 0.018, 0.035, 8]} />
-            <meshStandardMaterial color="#bfa054" metalness={0.85} roughness={0.28} />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  )
-}
 
 /** Luminária articulada de latão sobre a mesa (arco curvo + haste fina como nos renders) */
 function LuminariaMesa({ position }: { position: [number, number, number] }) {
@@ -311,10 +230,6 @@ export function Moveis() {
           </mesh>
         </group>
       </group>
-
-      {/* DUAS POLTRONAS CHESTERFIELD DE COURO CONHAQUE (FRENTE A FRENTE, CAMINHO CENTRAL LIVRE) */}
-      <PoltronaChesterfield position={[-2.05, 0, 1.05]} rotationY={Math.PI / 2 - 0.1} />
-      <PoltronaChesterfield position={[2.05, 0, 1.05]} rotationY={-Math.PI / 2 + 0.1} />
 
       {/* MESA SECUNDÁRIA DE DESENHO À ESQUERDA DA PRINCIPAL + FOLHAS + LUMINÁRIA DE CHÃO + REFLETOR */}
       <group position={[-2.85, 0, -2.35]} rotation={[0, 0.12, 0]}>

@@ -10,6 +10,7 @@ export interface GlbStatus {
   desk: 'loading' | 'loaded' | 'error'
   daybed: 'loading' | 'loaded' | 'error'
   rug: 'loading' | 'loaded' | 'error'
+  chesterfield: 'loading' | 'loaded' | 'error'
 }
 
 interface AppState {
@@ -71,6 +72,7 @@ export const useStore = create<AppState>((set, get) => ({
     desk: 'loading',
     daybed: 'loading',
     rug: 'loading',
+    chesterfield: 'loading',
   },
   shadowRevision: 0,
   joystick: { x: 0, y: 0 },

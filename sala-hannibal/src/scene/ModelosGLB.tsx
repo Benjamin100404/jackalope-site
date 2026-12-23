@@ -202,15 +202,108 @@ function MesinhaGLB({
   return <primitive object={cloned} position={position} rotation={[0, rotationY, 0]} />
 }
 
+/** Reserva procedural discreta da Chesterfield enquanto poltrona_chesterfield_v2.glb carrega */
+function ReservaChesterfield({
+  position,
+  rotationY,
+}: {
+  position: [number, number, number]
+  rotationY: number
+}) {
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      <mesh position={[0, 0.34, 0]}>
+        <boxGeometry args={[1.1, 0.42, 0.9]} />
+        <meshStandardMaterial color="#7a3b20" roughness={0.48} />
+      </mesh>
+      <mesh position={[0, 0.62, -0.32]}>
+        <boxGeometry args={[1.1, 0.44, 0.24]} />
+        <meshStandardMaterial color="#7a3b20" roughness={0.48} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Poltronas Chesterfield originais (poltrona_chesterfield_v2.glb) — 1 único carregamento compartilhado */
+function PoltronasChesterfieldGLB({
+  leftPos,
+  rightPos,
+}: {
+  leftPos: [number, number, number]
+  rightPos: [number, number, number]
+}) {
+  const { scene } = useGLTF(import.meta.env.BASE_URL + 'models/poltrona_chesterfield_v2.glb')
+  const setGlbStatus = useStore((s) => s.setGlbStatus)
+
+  const [leftChair, rightChair] = useMemo(() => {
+    const prep = () => {
+      const copy = scene.clone(true)
+      copy.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh
+          mesh.castShadow = true
+          mesh.receiveShadow = true
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+          mats.forEach((m) => {
+            if (!m) return
+            const std = m as THREE.MeshStandardMaterial
+            if (std.isMeshStandardMaterial) {
+              // Garante leitura nítida dos gomos de couro e brilho suave do latão no ambiente escuro
+              std.envMapIntensity = Math.max(std.envMapIntensity ?? 1, 1.15)
+              std.needsUpdate = true
+            }
+          })
+        }
+      })
+      return copy
+    }
+    return [prep(), prep()]
+  }, [scene])
+
+  useEffect(() => {
+    setGlbStatus('chesterfield', 'loaded')
+  }, [setGlbStatus])
+
+  return (
+    <group>
+      <primitive object={leftChair} position={leftPos} rotation={[0, Math.PI / 2 - 0.1, 0]} />
+      <primitive object={rightChair} position={rightPos} rotation={[0, -Math.PI / 2 + 0.1, 0]} />
+    </group>
+  )
+}
+
 export function ModelosGLB() {
   const setGlbStatus = useStore((s) => s.setGlbStatus)
   const base = import.meta.env.BASE_URL + 'models/'
 
-  const leftTablePos: [number, number, number] = [-2.05, 0, 1.98]
-  const rightTablePos: [number, number, number] = [2.05, 0, 1.98]
+  const leftChairPos: [number, number, number] = [-2.12, 0, 1.05]
+  const rightChairPos: [number, number, number] = [2.12, 0, 1.05]
+  const leftTablePos: [number, number, number] = [-2.12, 0, 2.04]
+  const rightTablePos: [number, number, number] = [2.12, 0, 2.04]
 
   return (
     <group>
+      {/* Duas poltronas Chesterfield de couro conhaque frente a frente (poltrona_chesterfield_v2.glb) */}
+      <GlbErrorBoundary
+        fallback={
+          <>
+            <ReservaChesterfield position={leftChairPos} rotationY={Math.PI / 2 - 0.1} />
+            <ReservaChesterfield position={rightChairPos} rotationY={-Math.PI / 2 + 0.1} />
+          </>
+        }
+        onError={() => setGlbStatus('chesterfield', 'error')}
+      >
+        <Suspense
+          fallback={
+            <>
+              <ReservaChesterfield position={leftChairPos} rotationY={Math.PI / 2 - 0.1} />
+              <ReservaChesterfield position={rightChairPos} rotationY={-Math.PI / 2 + 0.1} />
+            </>
+          }
+        >
+          <PoltronasChesterfieldGLB leftPos={leftChairPos} rightPos={rightChairPos} />
+        </Suspense>
+      </GlbErrorBoundary>
       {/* Tapete persa original (tapete.glb, 3,6 x 2,7 m escalado para cobrir mesa + poltronas) */}
       <GlbErrorBoundary
         fallback={<ReservaTapete />}

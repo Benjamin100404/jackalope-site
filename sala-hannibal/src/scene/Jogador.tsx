@@ -21,9 +21,9 @@ const COLLIDERS: Box2D[] = [
   // Poltrona atrás da mesa
   { minX: -0.45, maxX: 0.45, minZ: -2.65, maxZ: -1.78 },
   // Chesterfield esquerda + mesinha lenços
-  { minX: -2.62, maxX: -1.48, minZ: 0.52, maxZ: 2.34 },
+  { minX: -2.74, maxX: -1.52, minZ: 0.42, maxZ: 2.38 },
   // Chesterfield direita + mesinha livro
-  { minX: 1.48, maxX: 2.62, minZ: 0.52, maxZ: 2.34 },
+  { minX: 1.52, maxX: 2.74, minZ: 0.42, maxZ: 2.38 },
   // Mesa de desenho + luminária
   { minX: -3.95, maxX: -2.05, minZ: -2.92, maxZ: -1.82 },
   // Lareira

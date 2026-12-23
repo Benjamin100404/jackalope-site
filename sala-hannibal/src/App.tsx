@@ -299,7 +299,8 @@ export function App() {
     glbStatus.chair === 'loading' ||
     glbStatus.desk === 'loading' ||
     glbStatus.rug === 'loading' ||
-    glbStatus.daybed === 'loading'
+    glbStatus.daybed === 'loading' ||
+    glbStatus.chesterfield === 'loading'
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#0d1210] text-stone-200">
